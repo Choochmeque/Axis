@@ -23,6 +23,9 @@
 //! - With the `agent` feature, `rename_branch::call(&AppState, serde_json::Value)`, which reads
 //!   camelCase args like Tauri does (a missing `Option` arg is `None`), for `crate::agent::dispatch`.
 //!
+//! Inside a command body, `run` and `call` name the generated module's functions, so bodies
+//! must not call file-level items with those names.
+//!
 //! Attributes before the fn (doc comments, `#[allow(..)]`, `#[cfg(..)]`) apply to both the
 //! Tauri fn and the module. Only `async fn` with `state` as the first param is supported.
 macro_rules! axis_command {
@@ -44,6 +47,7 @@ macro_rules! axis_command {
 
         $(#[$attr])*
         $vis mod $name {
+            #[allow(unused_imports)]
             use super::*;
 
             pub async fn run($state: &$crate::state::AppState, $($arg: $ty),*) -> $ret $body

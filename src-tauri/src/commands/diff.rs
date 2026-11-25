@@ -4,43 +4,43 @@ use crate::state::AppState;
 use tauri::ipc::Response;
 use tauri::State;
 
-/// Get diff based on the specified target
-#[tauri::command]
-#[specta::specta]
-pub async fn get_diff(
-    state: State<'_, AppState>,
-    target: DiffTarget,
-    options: Option<DiffOptions>,
-) -> Result<Vec<FileDiff>> {
-    let opts = options.unwrap_or_default();
-    let git_service = state.get_git_service()?;
-    let guard = git_service.read().await;
-    let result = match target {
-        DiffTarget::WorkdirToIndex => guard.diff_workdir(&opts).await,
-        DiffTarget::IndexToHead => guard.diff_staged(&opts).await,
-        DiffTarget::WorkdirToHead => guard.diff_head(&opts).await,
-        DiffTarget::Commit { oid } => guard.diff_commit(&oid, &opts).await,
-        DiffTarget::CommitToCommit { from, to } => guard.diff_commits(&from, &to, &opts).await,
-    };
-    drop(guard);
-    result
+axis_command! {
+    /// Get diff based on the specified target
+    pub async fn get_diff(
+        state,
+        target: DiffTarget,
+        options: Option<DiffOptions>,
+    ) -> Result<Vec<FileDiff>> {
+        let opts = options.unwrap_or_default();
+        let git_service = state.get_git_service()?;
+        let guard = git_service.read().await;
+        let result = match target {
+            DiffTarget::WorkdirToIndex => guard.diff_workdir(&opts).await,
+            DiffTarget::IndexToHead => guard.diff_staged(&opts).await,
+            DiffTarget::WorkdirToHead => guard.diff_head(&opts).await,
+            DiffTarget::Commit { oid } => guard.diff_commit(&oid, &opts).await,
+            DiffTarget::CommitToCommit { from, to } => guard.diff_commits(&from, &to, &opts).await,
+        };
+        drop(guard);
+        result
+    }
 }
 
-/// Get diff for a single file
-#[tauri::command]
-#[specta::specta]
-pub async fn get_file_diff(
-    state: State<'_, AppState>,
-    path: String,
-    staged: bool,
-    options: Option<DiffOptions>,
-) -> Result<Option<FileDiff>> {
-    state
-        .get_git_service()?
-        .read()
-        .await
-        .diff_file(&path, staged, &options.unwrap_or_default())
-        .await
+axis_command! {
+    /// Get diff for a single file
+    pub async fn get_file_diff(
+        state,
+        path: String,
+        staged: bool,
+        options: Option<DiffOptions>,
+    ) -> Result<Option<FileDiff>> {
+        state
+            .get_git_service()?
+            .read()
+            .await
+            .diff_file(&path, staged, &options.unwrap_or_default())
+            .await
+    }
 }
 
 /// Get file content at a specific commit (or working tree if no commit specified)

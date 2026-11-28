@@ -1084,7 +1084,7 @@ impl GitCliService {
 
                 submodules.push(Submodule {
                     name: path.clone(),
-                    path: path.clone(),
+                    path,
                     url,
                     head_oid: if head_oid.is_empty() {
                         None

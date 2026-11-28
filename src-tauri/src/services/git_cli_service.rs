@@ -1041,7 +1041,7 @@ impl GitCliService {
             }
 
             // Format: " HEAD_OID path (branch)" or "+HEAD_OID path" (+ = modified, - = not init, U = conflict)
-            let line = line.trim();
+            let line = line.trim_end();
             let status_char = line.chars().next().unwrap_or(' ');
             let rest = if status_char == ' '
                 || status_char == '+'
@@ -1084,7 +1084,7 @@ impl GitCliService {
 
                 submodules.push(Submodule {
                     name: path.clone(),
-                    path: path.clone(),
+                    path,
                     url,
                     head_oid: if head_oid.is_empty() {
                         None
@@ -3791,6 +3791,45 @@ mod tests {
             .await
             .expect("should list submodules");
         assert!(submodules.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_submodule_list_with_submodule() {
+        let (tmp, service) = setup_test_repo();
+        create_initial_commit(&tmp);
+
+        let (dep_tmp, _dep_service) = setup_test_repo();
+        create_initial_commit(&dep_tmp);
+        let dep_url = dep_tmp.path().to_string_lossy().to_string();
+
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                &dep_url,
+                "libs/dep",
+            ])
+            .current_dir(tmp.path())
+            .output()
+            .expect("should add submodule");
+        assert!(output.status.success());
+
+        let submodules = service
+            .submodule_list(&ListSubmoduleOptions::default())
+            .await
+            .expect("should list submodules");
+
+        assert_eq!(submodules.len(), 1);
+        let submodule = &submodules[0];
+        assert_eq!(submodule.name, "libs/dep");
+        assert_eq!(submodule.path, "libs/dep");
+        assert_eq!(submodule.url.as_deref(), Some(dep_url.as_str()));
+        assert_eq!(submodule.status, SubmoduleStatus::Current);
+        let head_oid = submodule.head_oid.as_deref().expect("should have head oid");
+        assert_eq!(head_oid.len(), 40);
+        assert_eq!(submodule.short_oid.as_deref(), Some(&head_oid[..7]));
     }
 
     #[tokio::test]

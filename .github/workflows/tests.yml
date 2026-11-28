@@ -3,6 +3,9 @@ name: Unit Tests
 
 on:
   pull_request:
+    # `labeled`: dependabot labels a PR after opening it, and the jobs below
+    # select on those labels.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   workflow_dispatch:

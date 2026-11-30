@@ -6698,9 +6698,9 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-notifications"
-version = "0.5.0-rc.14"
+version = "0.5.0-rc.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01da79376c548fc371acf061e263ef864ea7717e7461740e7457a8d9755c4e3f"
+checksum = "5e773ad523a6c0c7d9819a0556ebd03f428a13327233974cf169e1e118a94a62"
 dependencies = [
  "log",
  "notify-rust",
@@ -6717,8 +6717,8 @@ dependencies = [
  "time",
  "url",
  "uuid",
- "windows 0.61.3",
- "windows-core 0.61.2",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

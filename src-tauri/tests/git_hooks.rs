@@ -363,7 +363,11 @@ async fn test_run_pre_commit_success() {
     let result = ops.run_pre_commit(None).await;
 
     // Verify: success
-    assert!(result.success, "Hook should succeed; stderr: {}", result.stderr);
+    assert!(
+        result.success,
+        "Hook should succeed; stderr: {}",
+        result.stderr
+    );
     assert_eq!(result.exit_code, 0, "stderr: {}", result.stderr);
     assert!(!result.skipped);
 }

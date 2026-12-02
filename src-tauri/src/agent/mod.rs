@@ -12,6 +12,15 @@ use std::pin::Pin;
 
 pub use dispatch::{command_names, dispatch};
 
+/// Commands that only make sense inside the desktop app; they stay plain Tauri commands.
+pub const APP_ONLY_COMMANDS: &[&str] = &[
+    "show_in_folder",
+    "open_terminal",
+    "check_for_update",
+    "download_and_install_update",
+    "restart_app",
+];
+
 /// Reply of one command: the serialized output, or the error as Tauri sends it.
 pub type CommandFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, Value>> + Send + 'a>>;
 

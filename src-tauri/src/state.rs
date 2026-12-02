@@ -262,8 +262,6 @@ impl AppState {
     }
 
     /// Get the app data directory
-    // Not yet called outside tests: custom_actions commands switch to it in Task 6.
-    #[allow(dead_code)]
     pub fn app_data_dir(&self) -> Result<PathBuf> {
         self.app_data_dir
             .read()

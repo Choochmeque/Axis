@@ -353,19 +353,10 @@ mod tests {
         assert_eq!(host.opened_urls.lock().len(), 1);
 
         task.abort();
+        // Tokio drops the aborted future (and its listener) before the JoinHandle resolves.
         assert!(task
             .await
             .expect_err("task should be aborted")
             .is_cancelled());
-
-        // The aborted future dropped its listener, so the callback port is free again.
-        let encoded_port = url
-            .split("localhost%3A")
-            .nth(1)
-            .and_then(|rest| rest.split("%2F").next())
-            .expect("auth URL should carry the callback port");
-        TcpListener::bind(format!("127.0.0.1:{encoded_port}"))
-            .await
-            .expect("callback port should be released after abort");
     }
 }

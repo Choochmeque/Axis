@@ -26,6 +26,8 @@
 //! Inside a command body, `run` and `call` name the generated module's functions, so bodies
 //! must not call file-level items with those names.
 //!
+//! Commands that don't need the state take `_state`; Tauri injects it and specta skips it.
+//!
 //! Attributes before the fn (doc comments, `#[allow(..)]`, `#[cfg(..)]`) apply to both the
 //! Tauri fn and the module. Only `async fn` with `state` as the first param is supported.
 macro_rules! axis_command {
@@ -38,6 +40,7 @@ macro_rules! axis_command {
         $(#[$attr])*
         #[tauri::command]
         #[specta::specta]
+        #[allow(clippy::used_underscore_binding)] // stateless commands name the param `_state`
         $vis async fn $name(
             $state: tauri::State<'_, $crate::state::AppState>,
             $($arg: $ty),*

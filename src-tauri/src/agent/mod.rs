@@ -49,3 +49,17 @@ pub(crate) fn into_reply<T: Serialize>(result: crate::error::Result<T>) -> Resul
         error_value(&AxisError::from(e))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn into_reply_reports_unserializable_output() {
+        // JSON object keys must be strings, so a byte-vector key cannot serialize.
+        let output = BTreeMap::from([(vec![1_u8], 1)]);
+        let err = into_reply(Ok(output)).expect_err("non-string map keys should fail");
+        assert_eq!(err["type"], "SerializationError");
+    }
+}

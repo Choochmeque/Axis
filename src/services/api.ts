@@ -5,6 +5,8 @@ import type {
   ActionVariables,
   AddSubmoduleOptions,
   AddWorktreeOptions,
+  AgentSetup,
+  AgentStatus,
   AiProvider,
   ApplyMailboxOptions,
   ApplyPatchOptions,
@@ -662,6 +664,8 @@ export const avatarApi = {
   get: (email: string, sha?: string) => commands.getAvatar(email, sha ?? null),
 
   clearCache: () => commands.clearAvatarCache(),
+
+  getDataUrl: (path: string) => commands.getAvatarDataUrl(path),
 };
 
 export const sshKeysApi = {
@@ -730,4 +734,11 @@ export const updateApi = {
   downloadAndInstall: () => commands.downloadAndInstallUpdate(),
 
   restart: () => commands.restartApp(),
+};
+
+// The Android app answers these itself instead of forwarding them, so the bindings lack them.
+export const agentApi = {
+  connect: () => invoke<AgentStatus>('agent_connect'),
+
+  setup: () => invoke<AgentSetup>('agent_setup'),
 };

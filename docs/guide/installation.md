@@ -7,7 +7,7 @@ description: Download and install Axis Git client on Windows, macOS, or Linux. S
 ## Requirements
 
 - **Git** must be installed on your system
-- Supported platforms: macOS, Windows, Linux
+- Supported platforms: macOS, Windows, Linux, and [Android](#android) (build from source)
 
 ## Release Channels
 
@@ -73,3 +73,41 @@ On first launch, you may need to right-click and select "Open" to bypass Gatekee
 ::: tip
 You can use [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) for better desktop integration.
 :::
+
+## Android
+
+On Android, Axis runs its Git backend, `axis-agent`, inside [Termux](https://termux.dev/). There is no Android release yet, so build the APK from source.
+
+### Requirements
+
+- An arm64 device
+- Termux from [F-Droid](https://f-droid.org/packages/com.termux/) (the Google Play version is not supported)
+- Git in Termux: `pkg install git` (add `openssh` for SSH remotes)
+
+### Build the APK
+
+In a checkout where `pnpm install` has run, on Linux or macOS (on Windows, use WSL), with JDK 17, the Android SDK and the Android NDK installed:
+
+```bash
+ANDROID_HOME=/path/to/android-sdk NDK_HOME=/path/to/android-ndk scripts/build-android.sh
+```
+
+The script prints the path of the APK. The APK is signed with your machine's debug key, so an APK built on another machine can't update it: uninstall Axis first.
+
+### Set Up
+
+1. Install the APK and open Axis
+2. Copy the script Axis shows, paste it into Termux, then return to Axis
+3. Enter repository paths as Termux paths: `~` is the Termux home folder
+
+The script installs the agent as `~/axis-agent` and adds a line to `~/.bashrc` that starts it in every new Termux session. After you install a newer APK, Axis shows an update script to run the same way.
+
+::: tip
+Axis can't ask for HTTPS credentials or GPG passphrases on Android. Set them up in Termux once, for example with `git config --global credential.helper store`.
+:::
+
+::: warning
+Android 12 and later can stop the agent in the background. If it keeps stopping, follow the link on the Axis setup page to keep Android from killing Termux. The agent logs to `~/.axis-agent/agent.log`.
+:::
+
+Show in folder, the terminal, new windows and automatic updates are not available on Android.

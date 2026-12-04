@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { open } from '@tauri-apps/plugin-dialog';
 import { Copy, Download, KeyRound, Plus, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +20,7 @@ import {
 import { toast } from '@/hooks';
 import { copyToClipboard } from '@/lib/actions';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { open } from '@/lib/pathDialog';
 import { queryKeys } from '@/lib/queryKeys';
 import { sshKeysApi } from '@/services/api';
 import type { SshKeyAlgorithm as SshKeyAlgorithmType, SshKeyInfo } from '@/types';

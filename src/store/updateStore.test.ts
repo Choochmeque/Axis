@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUpdateStore } from './updateStore';
 
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
+
 const mockCheck = vi.fn();
 const mockDownloadAndInstall = vi.fn();
 const mockRestart = vi.fn();
@@ -31,6 +38,7 @@ vi.mock('@/i18n', () => ({
 
 describe('updateStore', () => {
   beforeEach(() => {
+    platform.isAndroid = false;
     useUpdateStore.setState({
       updateAvailable: null,
       isChecking: false,
@@ -45,6 +53,15 @@ describe('updateStore', () => {
   });
 
   describe('checkForUpdate', () => {
+    it('does nothing on Android, which has no updater', async () => {
+      platform.isAndroid = true;
+
+      await useUpdateStore.getState().checkForUpdate();
+
+      expect(mockCheck).not.toHaveBeenCalled();
+      expect(useUpdateStore.getState().isChecking).toBe(false);
+    });
+
     it('should set isChecking while checking', async () => {
       let resolveCheck: (value: null) => void;
       mockCheck.mockReturnValue(

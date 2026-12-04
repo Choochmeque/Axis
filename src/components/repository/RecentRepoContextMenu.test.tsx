@@ -2,6 +2,13 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecentRepository } from '@/types';
 
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -107,6 +114,7 @@ describe('RecentRepoContextMenu', () => {
   const mockOnOpenInTab = vi.fn();
 
   beforeEach(() => {
+    platform.isAndroid = false;
     vi.clearAllMocks();
   });
 
@@ -263,5 +271,19 @@ describe('RecentRepoContextMenu', () => {
     );
 
     expect(screen.getByTestId('menu-item-repository.contextMenu.removeFromRecent')).toBeEnabled();
+  });
+
+  it('hides new window and show in finder on Android', () => {
+    platform.isAndroid = true;
+
+    render(
+      <RecentRepoContextMenu repo={makeRepo()} onOpenInTab={mockOnOpenInTab}>
+        <div>Trigger</div>
+      </RecentRepoContextMenu>
+    );
+
+    expect(screen.queryByTestId('menu-item-repository.contextMenu.openInNewWindow')).toBeNull();
+    expect(screen.queryByTestId('menu-item-repository.contextMenu.showInFinder')).toBeNull();
+    expect(screen.getByTestId('menu-item-repository.contextMenu.open')).toBeInTheDocument();
   });
 });

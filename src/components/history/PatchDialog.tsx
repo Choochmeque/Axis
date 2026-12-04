@@ -1,5 +1,4 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { open } from '@tauri-apps/plugin-dialog';
 import { Download, FileCode, FolderOpen, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +18,7 @@ import {
 } from '@/components/ui';
 import { toast } from '@/hooks';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { open } from '@/lib/pathDialog';
 import { patchApi } from '../../services/api';
 import type { PatchResult } from '../../types';
 

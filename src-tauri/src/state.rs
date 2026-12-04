@@ -1,9 +1,10 @@
 use crate::error::{AxisError, Result};
+use crate::host::HostHandle;
 use crate::models::{AppSettings, ListRemoteOptions, Repository, SshCredentials};
 use crate::services::ops::RepoOperations;
 use crate::services::{
-    AvatarService, BackgroundFetchService, CommitCache, GitService, IntegrationService,
-    ProgressRegistry, SignatureVerificationCache, SshKeyService,
+    AvatarService, BackgroundFetchService, CommitCache, FetchContext, GitService,
+    IntegrationService, ProgressRegistry, SignatureVerificationCache, SshKeyService, WatchContext,
 };
 use crate::storage::Database;
 use crate::storage::RecentRepositoryRow;
@@ -13,7 +14,6 @@ use std::collections::HashMap;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
 
 /// Wrapper that holds an `Arc<GitService>` and a shared `RwLock` for read/write coordination.
 ///
@@ -86,18 +86,32 @@ impl GitServiceHandle {
     pub fn set_active(&self, active: bool) {
         self.service.set_active(active);
     }
+
+    /// Pause or resume this repository's file watcher
+    pub fn set_watching(&self, watching: bool) -> Result<()> {
+        self.service.set_watching(watching)
+    }
+
+    #[cfg(test)]
+    pub fn is_watching(&self) -> bool {
+        self.service.is_watching()
+    }
 }
 
 /// Cache for open repository services.
 /// Stores `GitService` instances keyed by repository path.
 pub struct RepositoryCache {
     repos: RwLock<HashMap<PathBuf, GitServiceHandle>>,
+    /// False while file watching is paused. Held through a pause/resume so a repo
+    /// opened meanwhile ends in the same state as the rest.
+    watching: Mutex<bool>,
 }
 
 impl RepositoryCache {
     pub fn new() -> Self {
         Self {
             repos: RwLock::new(HashMap::new()),
+            watching: Mutex::new(true),
         }
     }
 
@@ -111,7 +125,7 @@ impl RepositoryCache {
     pub fn get_or_open(
         &self,
         path: &Path,
-        app_handle: &AppHandle,
+        ctx: &WatchContext,
         is_active: bool,
     ) -> Result<GitServiceHandle> {
         // Check if already cached
@@ -123,14 +137,41 @@ impl RepositoryCache {
         }
 
         // Open and cache
-        let service = GitService::open(path, app_handle.clone(), is_active)?;
+        let service = GitService::open(path, ctx.clone(), is_active)?;
         let handle = GitServiceHandle::new(service);
 
         self.repos
             .write()
             .insert(path.to_path_buf(), handle.clone());
 
+        // After the insert: a concurrent `set_watching` either sees this repo or finishes before we read the flag.
+        let watching = self.watching.lock();
+        if !*watching {
+            handle.set_watching(false)?;
+        }
+        drop(watching);
+
         Ok(handle)
+    }
+
+    /// Pause or resume file watching for every cached repository
+    #[cfg(any(test, feature = "agent"))]
+    pub fn set_watching(&self, watching: bool) {
+        let mut flag = self.watching.lock();
+        *flag = watching;
+        let repos: Vec<_> = self
+            .repos
+            .read()
+            .iter()
+            .map(|(path, handle)| (path.clone(), handle.clone()))
+            .collect();
+        for (path, handle) in repos {
+            if let Err(e) = handle.set_watching(watching) {
+                log::error!("Failed to resume file watching for {}: {e}", path.display());
+            }
+        }
+        // Held until every watcher is switched, see `get_or_open`.
+        drop(flag);
     }
 
     /// Set the active repository, updating all cached services
@@ -176,20 +217,47 @@ impl Default for RepositoryCache {
     }
 }
 
+/// In-memory cache for SSH key passphrases (`SecretString` zeroes memory on drop)
+#[derive(Default)]
+pub struct SshPassphraseCache {
+    entries: RwLock<HashMap<String, SecretString>>,
+}
+
+impl SshPassphraseCache {
+    /// Get a cached passphrase (returns clone)
+    pub fn get(&self, key_path: &str) -> Option<SecretString> {
+        self.entries.read().get(key_path).cloned()
+    }
+
+    pub fn set(&self, key_path: String, passphrase: SecretString) {
+        self.entries.write().insert(key_path, passphrase);
+    }
+
+    pub fn remove(&self, key_path: &str) {
+        self.entries.write().remove(key_path);
+    }
+
+    #[cfg(test)]
+    pub fn clear(&self) {
+        self.entries.write().clear();
+    }
+}
+
 pub struct AppState {
     active_repository_path: RwLock<Option<PathBuf>>,
     repository_cache: Arc<RepositoryCache>,
     commit_cache: Arc<CommitCache>,
     signature_verification_cache: Arc<SignatureVerificationCache>,
     database: Arc<Database>,
-    app_handle: RwLock<Option<AppHandle>>,
+    host: RwLock<Option<HostHandle>>,
+    app_data_dir: RwLock<Option<PathBuf>>,
     background_fetch: BackgroundFetchService,
     avatar_service: RwLock<Option<Arc<AvatarService>>>,
     integration_service: RwLock<Option<Arc<IntegrationService>>>,
     progress_registry: Arc<ProgressRegistry>,
-    /// In-memory cache for SSH key passphrases (`SecretString` zeroes memory on drop)
-    ssh_passphrase_cache: RwLock<HashMap<String, SecretString>>,
+    ssh_passphrase_cache: Arc<SshPassphraseCache>,
     /// Pending update ready to download & install
+    #[cfg(desktop)]
     pending_update: Mutex<Option<tauri_plugin_updater::Update>>,
 }
 
@@ -204,33 +272,57 @@ impl AppState {
             commit_cache: Arc::new(CommitCache::new()),
             signature_verification_cache: Arc::new(SignatureVerificationCache::new()),
             database,
-            app_handle: RwLock::new(None),
+            host: RwLock::new(None),
+            app_data_dir: RwLock::new(None),
             background_fetch: BackgroundFetchService::new(),
             avatar_service: RwLock::new(None),
             integration_service: RwLock::new(Some(Arc::new(integration_service))),
             progress_registry: Arc::new(ProgressRegistry::new()),
-            ssh_passphrase_cache: RwLock::new(HashMap::new()),
+            ssh_passphrase_cache: Arc::new(SshPassphraseCache::default()),
+            #[cfg(desktop)]
             pending_update: Mutex::new(None),
         }
     }
 
-    /// Set the app handle (must be called after Tauri setup)
-    pub fn set_app_handle(&self, app_handle: AppHandle) {
-        // Initialize avatar service with app data dir
-        if let Ok(app_data_dir) = app_handle.path().app_data_dir() {
-            let avatar_service = AvatarService::new(&app_data_dir);
-            *self.avatar_service.write() = Some(Arc::new(avatar_service));
-        }
-
-        *self.app_handle.write() = Some(app_handle);
+    /// Attach the host and app data directory (must be called during setup)
+    pub fn attach_host(&self, host: HostHandle, app_data_dir: PathBuf) {
+        let avatar_service = AvatarService::new(&app_data_dir);
+        *self.avatar_service.write() = Some(Arc::new(avatar_service));
+        *self.host.write() = Some(host);
+        *self.app_data_dir.write() = Some(app_data_dir);
     }
 
-    /// Get the app handle
-    pub fn get_app_handle(&self) -> Result<AppHandle> {
-        self.app_handle
+    /// Get the host for emitting events and opening URLs
+    pub fn host(&self) -> Result<HostHandle> {
+        self.host
             .read()
             .clone()
-            .ok_or_else(|| AxisError::Other("App handle not set".to_string()))
+            .ok_or_else(|| AxisError::Other("Host not attached".to_string()))
+    }
+
+    /// Get the app data directory
+    pub fn app_data_dir(&self) -> Result<PathBuf> {
+        self.app_data_dir
+            .read()
+            .clone()
+            .ok_or_else(|| AxisError::Other("Host not attached".to_string()))
+    }
+
+    /// Context for creating repository file watchers
+    pub fn watch_context(&self) -> Result<WatchContext> {
+        Ok(WatchContext {
+            host: self.host()?,
+            commit_cache: self.commit_cache(),
+        })
+    }
+
+    fn fetch_context(&self) -> Result<FetchContext> {
+        Ok(FetchContext {
+            cache: self.repository_cache(),
+            database: Arc::clone(&self.database),
+            passphrases: Arc::clone(&self.ssh_passphrase_cache),
+            host: self.host()?,
+        })
     }
 
     /// Get the repository cache (for background fetch service)
@@ -271,10 +363,10 @@ impl AppState {
 
     /// Set/switch the active repository (adds to cache if needed)
     pub async fn switch_active_repository(&self, path: &Path) -> Result<Repository> {
-        let app_handle = self.get_app_handle()?;
+        let ctx = self.watch_context()?;
 
         // Ensure the repo is cached
-        let handle = self.repository_cache.get_or_open(path, &app_handle, true)?;
+        let handle = self.repository_cache.get_or_open(path, &ctx, true)?;
 
         // Update active flags
         self.repository_cache.set_active(path);
@@ -316,8 +408,8 @@ impl AppState {
     /// Get the `GitService` handle for the active repository
     pub fn get_git_service(&self) -> Result<GitServiceHandle> {
         let path = self.ensure_repository_open()?;
-        let app_handle = self.get_app_handle()?;
-        self.repository_cache.get_or_open(&path, &app_handle, true)
+        let ctx = self.watch_context()?;
+        self.repository_cache.get_or_open(&path, &ctx, true)
     }
 
     pub async fn add_recent_repository(&self, path: &Path, name: &str) -> Result<()> {
@@ -366,13 +458,12 @@ impl AppState {
 
     /// Start the background fetch service
     pub fn start_background_fetch(&self, interval_minutes: u32) -> Result<()> {
-        let app_handle = self.get_app_handle()?;
         self.background_fetch
-            .start(self.repository_cache(), app_handle, interval_minutes);
+            .start(self.fetch_context()?, interval_minutes);
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "agent"))]
     /// Stop the background fetch service
     pub fn stop_background_fetch(&self) {
         self.background_fetch.stop();
@@ -380,9 +471,8 @@ impl AppState {
 
     /// Restart the background fetch service with a new interval
     pub fn restart_background_fetch(&self, interval_minutes: u32) -> Result<()> {
-        let app_handle = self.get_app_handle()?;
         self.background_fetch
-            .restart(self.repository_cache(), app_handle, interval_minutes);
+            .restart(self.fetch_context()?, interval_minutes);
         Ok(())
     }
 
@@ -434,11 +524,13 @@ impl AppState {
     // ==================== Pending Update ====================
 
     /// Store a pending update for later download & install
+    #[cfg(desktop)]
     pub fn set_pending_update(&self, update: tauri_plugin_updater::Update) {
         *self.pending_update.lock() = Some(update);
     }
 
     /// Take the pending update (removes it from state)
+    #[cfg(desktop)]
     pub fn take_pending_update(&self) -> Option<tauri_plugin_updater::Update> {
         self.pending_update.lock().take()
     }
@@ -447,28 +539,26 @@ impl AppState {
 
     /// Cache an SSH key passphrase in secure memory
     pub fn cache_ssh_passphrase(&self, key_path: &str, passphrase: String) {
-        let secret = SecretString::from(passphrase);
         self.ssh_passphrase_cache
-            .write()
-            .insert(key_path.to_string(), secret);
+            .set(key_path.to_string(), SecretString::from(passphrase));
         log::debug!("Cached passphrase for SSH key: {key_path}");
     }
 
     /// Get a cached passphrase for an SSH key (returns clone)
     pub fn get_cached_ssh_passphrase(&self, key_path: &str) -> Option<SecretString> {
-        self.ssh_passphrase_cache.read().get(key_path).cloned()
+        self.ssh_passphrase_cache.get(key_path)
     }
 
     /// Clear a cached passphrase (`SecretString` zeroes memory on drop)
     pub fn clear_cached_ssh_passphrase(&self, key_path: &str) {
-        self.ssh_passphrase_cache.write().remove(key_path);
+        self.ssh_passphrase_cache.remove(key_path);
         log::debug!("Cleared cached passphrase for SSH key: {key_path}");
     }
 
     #[cfg(test)]
     /// Clear all cached passphrases (all `SecretStrings` zeroed on drop)
     pub fn clear_all_ssh_passphrases(&self) {
-        self.ssh_passphrase_cache.write().clear();
+        self.ssh_passphrase_cache.clear();
         log::debug!("Cleared all cached SSH passphrases");
     }
 
@@ -506,6 +596,8 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::events::RefChangedEvent;
+    use crate::host::{self, RecordingHost};
     use std::path::PathBuf;
 
     // ==================== RepositoryCache Tests ====================
@@ -566,12 +658,41 @@ mod tests {
         assert!(cache.is_empty());
     }
 
+    #[test]
+    fn set_watching_pauses_cached_and_newly_opened_repos() {
+        let first = tempfile::tempdir().expect("should create temp dir");
+        let second = tempfile::tempdir().expect("should create temp dir");
+        git2::Repository::init(first.path()).expect("should init repo");
+        git2::Repository::init(second.path()).expect("should init repo");
+        let ctx = WatchContext {
+            host: RecordingHost::new(),
+            commit_cache: Arc::new(CommitCache::new()),
+        };
+        let cache = RepositoryCache::new();
+
+        let open = cache
+            .get_or_open(first.path(), &ctx, true)
+            .expect("should open repo");
+        assert!(open.is_watching());
+
+        cache.set_watching(false);
+        assert!(!open.is_watching());
+        let opened_while_paused = cache
+            .get_or_open(second.path(), &ctx, false)
+            .expect("should open repo");
+        assert!(!opened_while_paused.is_watching());
+
+        cache.set_watching(true);
+        assert!(open.is_watching());
+        assert!(opened_while_paused.is_watching());
+    }
+
     // ==================== GitServiceHandle Tests ====================
     // Note: GitServiceHandle requires a real GitService which needs a repository,
     // so we use integration tests with temporary repos for those.
 
     // ==================== AppState Basic Tests ====================
-    // Note: AppState requires Database and AppHandle, testing basic error paths
+    // Note: AppState requires Database and an attached Host, testing basic error paths
 
     #[tokio::test]
     async fn test_app_state_get_current_repository_path_none() {
@@ -597,14 +718,47 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_app_state_get_app_handle_error() {
+    async fn host_before_attach_is_error() {
         let db = crate::storage::Database::open_in_memory()
             .await
             .expect("should create in-memory db");
         let state = AppState::new(db);
 
-        let result = state.get_app_handle();
-        assert!(result.is_err());
+        assert!(matches!(state.host(), Err(AxisError::Other(m)) if m == "Host not attached"));
+        assert!(
+            matches!(state.app_data_dir(), Err(AxisError::Other(m)) if m == "Host not attached")
+        );
+
+        *state.active_repository_path.write() = Some(PathBuf::from("/test/repo"));
+        assert!(
+            matches!(state.get_git_service(), Err(AxisError::Other(m)) if m == "Host not attached")
+        );
+    }
+
+    #[tokio::test]
+    async fn attach_host_sets_host_dir_and_avatar_service() {
+        let db = crate::storage::Database::open_in_memory()
+            .await
+            .expect("should create in-memory db");
+        let state = AppState::new(db);
+        let dir = tempfile::tempdir().expect("should create temp dir");
+        let recorder = RecordingHost::new();
+
+        state.attach_host(recorder.clone(), dir.path().to_path_buf());
+
+        let attached = state.host().expect("host should be attached");
+        host::emit(
+            attached.as_ref(),
+            &RefChangedEvent {
+                ref_name: "refs/heads/main".into(),
+            },
+        );
+        assert_eq!(recorder.names(), ["ref-changed-event"]);
+        assert_eq!(
+            state.app_data_dir().expect("app data dir should be set"),
+            dir.path()
+        );
+        assert!(state.avatar_service().is_ok());
     }
 
     #[tokio::test]
@@ -673,7 +827,7 @@ mod tests {
             .expect("should create in-memory db");
         let state = AppState::new(db);
 
-        // Avatar service is not initialized until set_app_handle is called
+        // Avatar service is not initialized until attach_host is called
         let result = state.avatar_service();
         assert!(result.is_err());
     }
@@ -987,6 +1141,7 @@ mod tests {
 
     // ==================== Pending Update Tests ====================
 
+    #[cfg(desktop)]
     #[tokio::test]
     async fn test_pending_update_initially_none() {
         let db = crate::storage::Database::open_in_memory()
@@ -997,6 +1152,7 @@ mod tests {
         assert!(state.take_pending_update().is_none());
     }
 
+    #[cfg(desktop)]
     #[tokio::test]
     async fn test_take_pending_update_returns_none_when_empty() {
         let db = crate::storage::Database::open_in_memory()

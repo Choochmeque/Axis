@@ -1021,6 +1021,10 @@
     },
     "openRepository": {
       "title": "Open Git Repository"
+    },
+    "pathPrompt": {
+      "title": "Enter a path",
+      "hint": "A path in Termux; ~ is the Termux home folder"
     }
   },
   "notifications": {
@@ -2299,5 +2303,31 @@
       "aboutYearAgo": "about a year ago",
       "yearsAgo": "{{count}} years ago"
     }
+  },
+  "agent": {
+    "NotSetUp": {
+      "title": "Set up Axis in Termux",
+      "intro": "Axis runs Git in Termux from F-Droid. Copy this script, paste it into Termux, then come back."
+    },
+    "NotRunning": {
+      "title": "Start Axis in Termux",
+      "intro": "The Axis agent in Termux isn't running. Copy this line, paste it into Termux, then come back."
+    },
+    "Outdated": {
+      "title": "Update Axis in Termux",
+      "intro": "The agent in Termux belongs to another version of Axis. Copy this script, paste it into Termux, then come back."
+    },
+    "Rejected": {
+      "title": "Set up Axis in Termux again",
+      "intro": "Axis couldn't verify the agent in Termux. Copy this script, paste it into Termux, then come back."
+    },
+    "repair": "If the agent still doesn't start, run the full setup again:",
+    "reused": "This setup script was used twice, so Axis replaced it. If you didn't run it twice, another app may be reading your clipboard.",
+    "copy": "Copy",
+    "copyFailed": "Couldn't copy. Long-press the text to select and copy it.",
+    "tryAgain": "Try again",
+    "keepsStopping": "Agent keeps stopping? Keep Android from killing Termux",
+    "connectFailed": "Couldn't check the agent in Termux",
+    "setupFailed": "Couldn't prepare the setup script"
   }
 }

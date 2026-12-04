@@ -1,12 +1,13 @@
 use serde::Serialize;
 use specta::Type;
-use tauri_specta::Event;
 
 use crate::models::ProviderType;
 
 /// OAuth callback received from deep link
-#[derive(Clone, Serialize, Type, Event)]
+#[derive(Clone, Serialize, Type)]
+#[cfg_attr(feature = "app", derive(tauri_specta::Event))]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(feature = "app"), allow(dead_code))] // only the app exports it (collect_events!)
 pub struct OAuthCallbackEvent {
     pub provider: ProviderType,
     pub code: String,
@@ -14,8 +15,10 @@ pub struct OAuthCallbackEvent {
 }
 
 /// Integration connection status changed
-#[derive(Clone, Serialize, Type, Event)]
+#[derive(Clone, Serialize, Type)]
+#[cfg_attr(feature = "app", derive(tauri_specta::Event))]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(feature = "app"), allow(dead_code))] // only the app exports it (collect_events!)
 pub struct IntegrationStatusChangedEvent {
     pub provider: ProviderType,
     pub connected: bool,

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { events } from '@/bindings/api';
 import i18n from '@/i18n';
+import { isAndroid } from '@/lib/platform';
 import { updateApi } from '@/services/api';
 import type { UpdateInfo } from '@/types';
 
@@ -29,7 +30,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   dismissed: false,
 
   checkForUpdate: async () => {
-    if (get().isChecking) return;
+    // The Android app has no updater (the agent lacks the command); a new APK replaces it.
+    if (isAndroid || get().isChecking) return;
     set({ isChecking: true, error: null });
     try {
       const info = await updateApi.check();

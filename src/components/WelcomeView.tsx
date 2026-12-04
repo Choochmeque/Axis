@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { Clock, FolderOpen, FolderPlus, GitBranchPlus, Pin, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +11,7 @@ import {
   SelectItem,
   VirtualList,
 } from '@/components/ui';
+import { open } from '@/lib/pathDialog';
 import { testId } from '@/lib/utils';
 import { useRepositoryStore } from '@/store/repositoryStore';
 import type { RecentRepository } from '@/types';

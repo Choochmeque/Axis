@@ -10,14 +10,15 @@ import { getErrorMessage } from './errorUtils';
 
 export async function copyToClipboard(
   text: string,
-  successMessage = i18n.t('notifications.success.copiedToClipboard')
+  successMessage = i18n.t('notifications.success.copiedToClipboard'),
+  failureMessage = i18n.t('lib.actions.copyFailed')
 ): Promise<boolean> {
   try {
     await writeText(text);
     toast.success(successMessage);
     return true;
   } catch (err) {
-    toast.error(i18n.t('lib.actions.copyFailed'), getErrorMessage(err));
+    toast.error(failureMessage, getErrorMessage(err));
     return false;
   }
 }

@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { Archive, FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +18,7 @@ import {
 } from '@/components/ui';
 import { toast } from '@/hooks';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { open } from '@/lib/pathDialog';
 import { archiveApi } from '../../services/api';
 import { useRepositoryStore } from '../../store/repositoryStore';
 import type { ArchiveFormat } from '../../types';

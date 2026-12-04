@@ -3,6 +3,7 @@
 pub mod auth;
 mod dispatch;
 pub mod host;
+pub mod lifecycle;
 pub mod protocol;
 
 use crate::error::AxisError;

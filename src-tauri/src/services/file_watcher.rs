@@ -23,6 +23,9 @@ pub struct WatchContext {
 /// Per-repository file watcher that emits events based on active status.
 /// Active repos get detailed events; inactive repos get a single `RepositoryDirtyEvent`.
 pub struct FileWatcher {
+    repo_path: PathBuf,
+    /// `None` for the dummy watcher, which never watches.
+    ctx: Option<WatchContext>,
     is_active: Arc<AtomicBool>,
     watcher: Arc<Mutex<Option<RecommendedWatcher>>>,
     receiver_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
@@ -33,15 +36,36 @@ impl FileWatcher {
     #[cfg(feature = "integration")]
     pub fn dummy() -> Self {
         Self {
+            repo_path: PathBuf::new(),
+            ctx: None,
             is_active: Arc::new(AtomicBool::new(false)),
             watcher: Arc::new(Mutex::new(None)),
             receiver_handle: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// Create a new file watcher for a repository
+    /// Create a new file watcher for a repository and start watching
     pub fn new(repo_path: PathBuf, ctx: WatchContext, is_active: bool) -> notify::Result<Self> {
-        let is_active_flag = Arc::new(AtomicBool::new(is_active));
+        let watcher = Self {
+            repo_path,
+            ctx: Some(ctx),
+            is_active: Arc::new(AtomicBool::new(is_active)),
+            watcher: Arc::new(Mutex::new(None)),
+            receiver_handle: Arc::new(Mutex::new(None)),
+        };
+        watcher.start()?;
+        Ok(watcher)
+    }
+
+    /// Start watching; does nothing if already watching
+    pub fn start(&self) -> notify::Result<()> {
+        let Some(ctx) = &self.ctx else {
+            return Ok(());
+        };
+        let mut slot = self.watcher.lock();
+        if slot.is_some() {
+            return Ok(());
+        }
 
         let (tx, rx) = channel::<notify::Result<Event>>();
 
@@ -50,19 +74,24 @@ impl FileWatcher {
         let mut watcher = RecommendedWatcher::new(tx, config)?;
 
         // Watch the repository directory
-        watcher.watch(&repo_path, RecursiveMode::Recursive)?;
-
-        let watcher_arc = Arc::new(Mutex::new(Some(watcher)));
+        watcher.watch(&self.repo_path, RecursiveMode::Recursive)?;
+        *slot = Some(watcher);
+        drop(slot);
 
         // Spawn thread to handle events
-        let handle = Self::spawn_event_handler(rx, repo_path, ctx, Arc::clone(&is_active_flag));
-        let handle_arc = Arc::new(Mutex::new(Some(handle)));
+        let handle = Self::spawn_event_handler(
+            rx,
+            self.repo_path.clone(),
+            ctx.clone(),
+            Arc::clone(&self.is_active),
+        );
+        *self.receiver_handle.lock() = Some(handle);
+        Ok(())
+    }
 
-        Ok(Self {
-            is_active: is_active_flag,
-            watcher: watcher_arc,
-            receiver_handle: handle_arc,
-        })
+    #[cfg(test)]
+    pub fn is_watching(&self) -> bool {
+        self.watcher.lock().is_some()
     }
 
     /// Set whether this repo is the active one (affects event emission mode)
@@ -309,6 +338,30 @@ mod tests {
             host.names()
         );
         assert!(!host.names().iter().any(|n| n == "files-changed-event"));
+        watcher.stop();
+    }
+
+    #[test]
+    fn restarted_watcher_emits_again() {
+        let (_dir, path) = temp_repo();
+        let host = RecordingHost::new();
+        let ctx = WatchContext {
+            host: host.clone(),
+            commit_cache: Arc::new(CommitCache::new()),
+        };
+        let watcher = FileWatcher::new(path.clone(), ctx, false).expect("should create watcher");
+        watcher.stop();
+        assert!(!watcher.is_watching());
+
+        watcher.start().expect("should restart");
+        watcher.start().expect("second start is a no-op");
+        assert!(watcher.is_watching());
+        std::fs::write(path.join("file.txt"), "hello").expect("should write file");
+        assert!(
+            wait_until(|| host.names().iter().any(|n| n == "repository-dirty-event")),
+            "restarted watcher should emit, got {:?}",
+            host.names()
+        );
         watcher.stop();
     }
 }

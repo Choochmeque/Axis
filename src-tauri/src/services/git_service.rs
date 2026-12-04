@@ -116,4 +116,21 @@ impl GitService {
     pub fn set_active(&self, active: bool) {
         self.watcher.set_active(active);
     }
+
+    /// Pause or resume file watching (the agent pauses while no app is in the foreground)
+    pub fn set_watching(&self, watching: bool) -> Result<()> {
+        if watching {
+            self.watcher
+                .start()
+                .map_err(|e| AxisError::Other(format!("Failed to start file watcher: {e}")))
+        } else {
+            self.watcher.stop();
+            Ok(())
+        }
+    }
+
+    #[cfg(test)]
+    pub fn is_watching(&self) -> bool {
+        self.watcher.is_watching()
+    }
 }

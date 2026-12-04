@@ -8,9 +8,7 @@ use crate::services::{
 };
 use crate::storage::Database;
 use crate::storage::RecentRepositoryRow;
-#[cfg(desktop)]
-use parking_lot::Mutex;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use secrecy::SecretString;
 use std::collections::HashMap;
 use std::ops::Deref;
@@ -88,18 +86,32 @@ impl GitServiceHandle {
     pub fn set_active(&self, active: bool) {
         self.service.set_active(active);
     }
+
+    /// Pause or resume this repository's file watcher
+    pub fn set_watching(&self, watching: bool) -> Result<()> {
+        self.service.set_watching(watching)
+    }
+
+    #[cfg(test)]
+    pub fn is_watching(&self) -> bool {
+        self.service.is_watching()
+    }
 }
 
 /// Cache for open repository services.
 /// Stores `GitService` instances keyed by repository path.
 pub struct RepositoryCache {
     repos: RwLock<HashMap<PathBuf, GitServiceHandle>>,
+    /// False while file watching is paused. Held through a pause/resume so a repo
+    /// opened meanwhile ends in the same state as the rest.
+    watching: Mutex<bool>,
 }
 
 impl RepositoryCache {
     pub fn new() -> Self {
         Self {
             repos: RwLock::new(HashMap::new()),
+            watching: Mutex::new(true),
         }
     }
 
@@ -132,7 +144,34 @@ impl RepositoryCache {
             .write()
             .insert(path.to_path_buf(), handle.clone());
 
+        // After the insert: a concurrent `set_watching` either sees this repo or finishes before we read the flag.
+        let watching = self.watching.lock();
+        if !*watching {
+            handle.set_watching(false)?;
+        }
+        drop(watching);
+
         Ok(handle)
+    }
+
+    /// Pause or resume file watching for every cached repository
+    #[cfg(any(test, feature = "agent"))]
+    pub fn set_watching(&self, watching: bool) {
+        let mut flag = self.watching.lock();
+        *flag = watching;
+        let repos: Vec<_> = self
+            .repos
+            .read()
+            .iter()
+            .map(|(path, handle)| (path.clone(), handle.clone()))
+            .collect();
+        for (path, handle) in repos {
+            if let Err(e) = handle.set_watching(watching) {
+                log::error!("Failed to resume file watching for {}: {e}", path.display());
+            }
+        }
+        // Held until every watcher is switched, see `get_or_open`.
+        drop(flag);
     }
 
     /// Set the active repository, updating all cached services
@@ -424,7 +463,7 @@ impl AppState {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "agent"))]
     /// Stop the background fetch service
     pub fn stop_background_fetch(&self) {
         self.background_fetch.stop();
@@ -617,6 +656,35 @@ mod tests {
     fn test_repository_cache_is_empty_true() {
         let cache = RepositoryCache::new();
         assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn set_watching_pauses_cached_and_newly_opened_repos() {
+        let first = tempfile::tempdir().expect("should create temp dir");
+        let second = tempfile::tempdir().expect("should create temp dir");
+        git2::Repository::init(first.path()).expect("should init repo");
+        git2::Repository::init(second.path()).expect("should init repo");
+        let ctx = WatchContext {
+            host: RecordingHost::new(),
+            commit_cache: Arc::new(CommitCache::new()),
+        };
+        let cache = RepositoryCache::new();
+
+        let open = cache
+            .get_or_open(first.path(), &ctx, true)
+            .expect("should open repo");
+        assert!(open.is_watching());
+
+        cache.set_watching(false);
+        assert!(!open.is_watching());
+        let opened_while_paused = cache
+            .get_or_open(second.path(), &ctx, false)
+            .expect("should open repo");
+        assert!(!opened_while_paused.is_watching());
+
+        cache.set_watching(true);
+        assert!(open.is_watching());
+        assert!(opened_while_paused.is_watching());
     }
 
     // ==================== GitServiceHandle Tests ====================

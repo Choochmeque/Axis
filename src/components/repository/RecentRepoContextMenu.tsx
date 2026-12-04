@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ContextMenu, MenuItem, MenuSeparator } from '@/components/ui';
 import { toast } from '@/hooks';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { isAndroid } from '@/lib/platform';
 import { repositoryApi, shellApi } from '@/services/api';
 import { useRepositoryStore } from '@/store/repositoryStore';
 import type { RecentRepository } from '@/types';
@@ -67,12 +68,16 @@ export function RecentRepoContextMenu({ repo, children, onOpenInTab }: RecentRep
       <MenuItem icon={FolderOpen} onSelect={handleOpenInTab} disabled={!repo.exists}>
         {t('repository.contextMenu.open')}
       </MenuItem>
-      <MenuItem icon={ExternalLink} onSelect={handleOpenInNewWindow} disabled={!repo.exists}>
-        {t('repository.contextMenu.openInNewWindow')}
-      </MenuItem>
-      <MenuItem icon={FolderSearch} onSelect={handleShowInFinder} disabled={!repo.exists}>
-        {t('repository.contextMenu.showInFinder')}
-      </MenuItem>
+      {!isAndroid && (
+        <>
+          <MenuItem icon={ExternalLink} onSelect={handleOpenInNewWindow} disabled={!repo.exists}>
+            {t('repository.contextMenu.openInNewWindow')}
+          </MenuItem>
+          <MenuItem icon={FolderSearch} onSelect={handleShowInFinder} disabled={!repo.exists}>
+            {t('repository.contextMenu.showInFinder')}
+          </MenuItem>
+        </>
+      )}
       <MenuSeparator />
       <MenuItem icon={repo.isPinned ? PinOff : Pin} onSelect={handleTogglePin}>
         {repo.isPinned ? t('welcome.unpin') : t('welcome.pin')}

@@ -28,6 +28,7 @@ import {
 } from '@/components/ui';
 import { toast } from '@/hooks';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { isAndroid } from '@/lib/platform';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { aiApi, avatarApi, lfsApi, settingsApi, signingApi, sshKeysApi } from '@/services/api';
@@ -350,26 +351,31 @@ function AppearanceSettings({ settings, updateSetting }: SettingsPanelProps) {
         />
       </div>
 
-      <div className={groupClass}>
-        <CheckboxField
-          id="auto-update-enabled"
-          label={t('settings.appearance.autoUpdate.label')}
-          description={t('settings.appearance.autoUpdate.description')}
-          checked={settings.autoUpdateEnabled}
-          onCheckedChange={(checked) => updateSetting('autoUpdateEnabled', checked === true)}
-        />
-      </div>
+      {/* The Android app has no updater; a new APK replaces it. */}
+      {!isAndroid && (
+        <>
+          <div className={groupClass}>
+            <CheckboxField
+              id="auto-update-enabled"
+              label={t('settings.appearance.autoUpdate.label')}
+              description={t('settings.appearance.autoUpdate.description')}
+              checked={settings.autoUpdateEnabled}
+              onCheckedChange={(checked) => updateSetting('autoUpdateEnabled', checked === true)}
+            />
+          </div>
 
-      <div className={groupClass}>
-        <Button variant="secondary" onClick={handleCheckForUpdate} disabled={isChecking}>
-          {isChecking
-            ? t('settings.appearance.autoUpdate.checking')
-            : t('settings.appearance.autoUpdate.checkNow')}
-        </Button>
-        {updateCheckResult && (
-          <p className="mt-1.5 text-xs text-(--text-muted)">{updateCheckResult}</p>
-        )}
-      </div>
+          <div className={groupClass}>
+            <Button variant="secondary" onClick={handleCheckForUpdate} disabled={isChecking}>
+              {isChecking
+                ? t('settings.appearance.autoUpdate.checking')
+                : t('settings.appearance.autoUpdate.checkNow')}
+            </Button>
+            {updateCheckResult && (
+              <p className="mt-1.5 text-xs text-(--text-muted)">{updateCheckResult}</p>
+            )}
+          </div>
+        </>
+      )}
 
       <h3 className={sectionTitleClass}>{t('settings.avatars.title')}</h3>
 

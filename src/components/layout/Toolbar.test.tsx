@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
+
 // Mock modules
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -88,6 +95,7 @@ import { Toolbar } from './Toolbar';
 
 describe('Toolbar', () => {
   beforeEach(() => {
+    platform.isAndroid = false;
     mockRepository.current = null;
     mockStatus.current = null;
     mockBranches.current = [];
@@ -265,5 +273,21 @@ describe('Toolbar', () => {
 
     fireEvent.click(screen.getByTitle('toolbar.settings'));
     expect(mockOpenRepositorySettingsDialog).toHaveBeenCalled();
+  });
+
+  it('shows the folder and terminal buttons on desktop only', () => {
+    mockRepository.current = { path: '/test', currentBranch: 'main', isUnborn: false };
+    mockStatus.current = { staged: [] };
+
+    const { unmount } = render(<Toolbar />);
+    expect(screen.getByTitle('toolbar.showInFinder')).toBeInTheDocument();
+    expect(screen.getByTitle('toolbar.terminal')).toBeInTheDocument();
+    unmount();
+
+    platform.isAndroid = true;
+    render(<Toolbar />);
+    expect(screen.queryByTitle('toolbar.showInFinder')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('toolbar.terminal')).not.toBeInTheDocument();
+    expect(screen.getByTitle('toolbar.settings')).toBeInTheDocument();
   });
 });

@@ -5,6 +5,13 @@ import { renderWithQuery as render } from '@/test/renderWithQuery';
 import { AiProvider, SigningFormat, Theme } from '@/types';
 import { SettingsDialog } from './SettingsDialog';
 
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
+
 // Mock the API
 vi.mock('@/services/api', () => ({
   settingsApi: {
@@ -111,6 +118,7 @@ const mockSettings = {
 
 describe('SettingsDialog', () => {
   beforeEach(() => {
+    platform.isAndroid = false;
     vi.clearAllMocks();
     vi.mocked(settingsApi.get).mockResolvedValue(mockSettings);
     vi.mocked(settingsApi.save).mockResolvedValue(null);
@@ -352,5 +360,17 @@ describe('SettingsDialog', () => {
       expect(screen.getByText('Warn about large binary files')).toBeInTheDocument();
       expect(screen.getByText('Size threshold')).toBeInTheDocument();
     });
+  });
+
+  it('hides the update section on Android', async () => {
+    platform.isAndroid = true;
+
+    render(<SettingsDialog isOpen={true} onClose={() => {}} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Avatars')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Check for updates automatically')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument();
   });
 });

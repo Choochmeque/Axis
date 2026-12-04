@@ -1,8 +1,15 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FileDiff } from '@/types';
 import { DiffStatus } from '@/types';
 import { HistoryFileContextMenu } from './HistoryFileContextMenu';
+
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -50,6 +57,10 @@ vi.mock('@/components/blame', () => ({
 }));
 
 describe('HistoryFileContextMenu', () => {
+  beforeEach(() => {
+    platform.isAndroid = false;
+  });
+
   const mockFile: FileDiff = {
     oldPath: null,
     newPath: 'src/components/Test.tsx',
@@ -131,5 +142,18 @@ describe('HistoryFileContextMenu', () => {
     );
 
     expect(screen.getByText('Trigger')).toBeInTheDocument();
+  });
+
+  it('hides show in finder on Android', () => {
+    platform.isAndroid = true;
+
+    render(
+      <HistoryFileContextMenu file={mockFile}>
+        <span>Trigger</span>
+      </HistoryFileContextMenu>
+    );
+
+    expect(screen.queryByText('history.fileContextMenu.showInFinder')).toBeNull();
+    expect(screen.getByText('history.fileContextMenu.copyPath')).toBeInTheDocument();
   });
 });

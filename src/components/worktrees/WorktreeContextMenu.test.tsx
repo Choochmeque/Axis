@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Worktree } from '@/types';
 import { WorktreeContextMenu } from './WorktreeContextMenu';
 
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -85,6 +92,7 @@ describe('WorktreeContextMenu', () => {
   };
 
   beforeEach(() => {
+    platform.isAndroid = false;
     vi.clearAllMocks();
   });
 
@@ -243,5 +251,18 @@ describe('WorktreeContextMenu', () => {
     await waitFor(() => {
       expect(mockUnlock).toHaveBeenCalledWith('/path/to/worktree');
     });
+  });
+
+  it('hides open in finder on Android', () => {
+    platform.isAndroid = true;
+
+    render(
+      <WorktreeContextMenu worktree={mockWorktree}>
+        <span>Trigger</span>
+      </WorktreeContextMenu>
+    );
+
+    expect(screen.queryByText('worktrees.contextMenu.openInFinder')).toBeNull();
+    expect(screen.getByText('worktrees.contextMenu.copyPath')).toBeInTheDocument();
   });
 });

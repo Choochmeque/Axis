@@ -28,6 +28,7 @@ import { ContextMenu, MenuItem, MenuSeparator } from '@/components/ui';
 import { toast } from '@/hooks';
 import { copyToClipboard, showInFinder } from '@/lib/actions';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { isAndroid } from '@/lib/platform';
 import { conflictApi } from '@/services/api';
 import { useRepositoryStore } from '@/store/repositoryStore';
 import { useStagingStore } from '@/store/stagingStore';
@@ -91,9 +92,11 @@ export function StagingFileContextMenu({
             {t('staging.contextMenu.open')}
           </MenuItem>
         )}
-        <MenuItem icon={FolderOpen} onSelect={handleShowInFinder}>
-          {t('staging.contextMenu.showInFinder')}
-        </MenuItem>
+        {!isAndroid && (
+          <MenuItem icon={FolderOpen} onSelect={handleShowInFinder}>
+            {t('staging.contextMenu.showInFinder')}
+          </MenuItem>
+        )}
         <MenuItem icon={Copy} onSelect={handleCopyPath}>
           {t('staging.contextMenu.copyPath')}
         </MenuItem>

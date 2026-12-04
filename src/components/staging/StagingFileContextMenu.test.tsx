@@ -1,8 +1,15 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FileStatus } from '@/types';
 import { StatusType } from '@/types';
 import { StagingFileContextMenu } from './StagingFileContextMenu';
+
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -84,6 +91,10 @@ vi.mock('./DeleteConfirmDialog', () => ({
 }));
 
 describe('StagingFileContextMenu', () => {
+  beforeEach(() => {
+    platform.isAndroid = false;
+  });
+
   const mockFile: FileStatus = {
     path: 'src/test.ts',
     status: StatusType.Modified,
@@ -189,5 +200,18 @@ describe('StagingFileContextMenu', () => {
     );
 
     expect(screen.getByText('Discard Button')).toBeInTheDocument();
+  });
+
+  it('shows show in finder on desktop only', () => {
+    const { unmount } = render(<StagingFileContextMenu {...defaultProps} />);
+    fireEvent.contextMenu(screen.getByText('Trigger'));
+    expect(screen.getByText('staging.contextMenu.showInFinder')).toBeInTheDocument();
+    unmount();
+
+    platform.isAndroid = true;
+    render(<StagingFileContextMenu {...defaultProps} />);
+    fireEvent.contextMenu(screen.getByText('Trigger'));
+    expect(screen.queryByText('staging.contextMenu.showInFinder')).toBeNull();
+    expect(screen.getByText('staging.contextMenu.copyPath')).toBeInTheDocument();
   });
 });

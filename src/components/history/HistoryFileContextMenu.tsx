@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BlameDialog } from '@/components/blame';
 import { ContextMenu, MenuItem, MenuSeparator } from '@/components/ui';
 import { copyToClipboard, showInFinder } from '@/lib/actions';
+import { isAndroid } from '@/lib/platform';
 import { useRepositoryStore } from '@/store/repositoryStore';
 import type { FileDiff } from '@/types';
 
@@ -38,12 +39,14 @@ export function HistoryFileContextMenu({ file, children, commitOid }: HistoryFil
         <MenuItem icon={FileCode} disabled>
           {t('history.fileContextMenu.openSelectedVersion')}
         </MenuItem>
-        <MenuItem
-          icon={FolderOpen}
-          onSelect={() => showInFinder(`${repository?.path}/${filePath}`)}
-        >
-          {t('history.fileContextMenu.showInFinder')}
-        </MenuItem>
+        {!isAndroid && (
+          <MenuItem
+            icon={FolderOpen}
+            onSelect={() => showInFinder(`${repository?.path}/${filePath}`)}
+          >
+            {t('history.fileContextMenu.showInFinder')}
+          </MenuItem>
+        )}
         <MenuItem icon={Copy} onSelect={() => copyToClipboard(filePath)}>
           {t('history.fileContextMenu.copyPath')}
         </MenuItem>

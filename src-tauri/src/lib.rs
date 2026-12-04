@@ -14,6 +14,8 @@ mod menu;
 pub mod models;
 #[cfg(not(feature = "integration"))]
 mod models;
+#[cfg(all(feature = "app", feature = "agent"))]
+pub mod proxy;
 pub mod runtime;
 #[cfg(feature = "integration")]
 pub mod services;

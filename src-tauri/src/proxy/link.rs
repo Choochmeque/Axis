@@ -99,7 +99,7 @@ fn socket_error(e: impl std::fmt::Display) -> AxisError {
     AxisError::Other(format!("Cannot talk to the Axis agent: {e}"))
 }
 
-fn lost() -> Value {
+pub(crate) fn lost() -> Value {
     error_value(&AxisError::Other(
         "Lost the connection to the Axis agent in Termux".to_string(),
     ))
@@ -244,8 +244,8 @@ pub(crate) mod tests {
         _data_dir: TempDir,
     }
 
-    /// A real agent on a free loopback port that knows `token()` and reports `build_hash`.
-    pub async fn start_agent(build_hash: &str) -> TestAgent {
+    /// A real agent serving on `listener` that knows `token` and reports `build_hash`.
+    pub async fn start_agent(listener: TcpListener, token: Token, build_hash: &str) -> TestAgent {
         let db = Database::open_in_memory()
             .await
             .expect("should create in-memory db");
@@ -253,7 +253,6 @@ pub(crate) mod tests {
         let host = Arc::new(AgentHost::new());
         let data_dir = tempfile::tempdir().expect("should create temp dir");
         state.attach_host(host.clone(), data_dir.path().to_path_buf());
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("should bind");
         let port = listener
             .local_addr()
             .expect("should have an address")
@@ -261,7 +260,7 @@ pub(crate) mod tests {
         let server = Server::new(
             Arc::clone(&state),
             Arc::clone(&host),
-            token(),
+            token,
             build_hash.to_string(),
         );
         tokio::spawn(server.serve(listener));
@@ -291,7 +290,7 @@ pub(crate) mod tests {
         (socket, app_proof)
     }
 
-    async fn listen() -> (TcpListener, u16) {
+    pub async fn listen() -> (TcpListener, u16) {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("should bind");
         let port = listener
             .local_addr()
@@ -300,7 +299,7 @@ pub(crate) mod tests {
         (listener, port)
     }
 
-    fn json(reply: Reply) -> Value {
+    pub fn json(reply: Reply) -> Value {
         match reply {
             Ok(InvokeResponseBody::Json(text)) => {
                 serde_json::from_str(&text).expect("should be JSON")
@@ -311,7 +310,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn calls_get_replies_and_errors_in_the_tauri_shape() {
-        let agent = start_agent("hash").await;
+        let agent = start_agent(listen().await.0, token(), "hash").await;
         let (link, _incoming) = connect(agent.port, &token()).await.expect("should connect");
 
         let settings = json(link.call("get_settings", Value::Null).await);
@@ -340,7 +339,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn events_and_url_requests_arrive_as_incoming() {
-        let agent = start_agent("hash").await;
+        let agent = start_agent(listen().await.0, token(), "hash").await;
         let (link, mut incoming) = connect(agent.port, &token()).await.expect("should connect");
         // A reply proves the agent has subscribed this link to events.
         json(link.call("get_settings", Value::Null).await);
@@ -365,7 +364,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn blobs_above_the_default_frame_limit_arrive_whole() {
-        let agent = start_agent("hash").await;
+        let agent = start_agent(listen().await.0, token(), "hash").await;
         let repo = tempfile::tempdir().expect("should create temp dir");
         git2::Repository::init(repo.path()).expect("should init repo");
         let data: Vec<u8> = (0..17 << 20).map(|i: u32| i.to_le_bytes()[1]).collect();

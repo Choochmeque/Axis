@@ -31,7 +31,7 @@ impl Default for AgentHost {
 }
 
 impl Host for AgentHost {
-    fn emit_json(&self, event: &'static str, payload: Value) {
+    fn emit_json(&self, event: &str, payload: Value) {
         let message = AgentMessage::Event {
             name: event.to_string(),
             payload,

@@ -356,7 +356,8 @@ fn get_specta_builder() -> tauri_specta::Builder {
 /// - Menu creation or setup fails
 /// - The Tauri application fails to start
 #[cfg(feature = "app")]
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+// On Android with the agent feature, `proxy::run` is the entry point.
+#[cfg_attr(all(mobile, not(feature = "agent")), tauri::mobile_entry_point)]
 #[allow(clippy::large_stack_frames)] // tauri::generate_context!() creates large Context struct
 pub fn run() {
     env_logger::init();

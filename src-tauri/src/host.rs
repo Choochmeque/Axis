@@ -11,7 +11,7 @@ use tauri_plugin_opener::OpenerExt;
 /// What services need from their environment: emit events and open URLs.
 /// Implemented by `TauriHost` for the desktop app; keeps services Tauri-free.
 pub trait Host: Send + Sync + 'static {
-    fn emit_json(&self, event: &'static str, payload: serde_json::Value);
+    fn emit_json(&self, event: &str, payload: serde_json::Value);
     fn open_url(&self, url: &str) -> Result<()>;
 }
 
@@ -35,7 +35,7 @@ pub struct TauriHost<R: Runtime = Wry>(pub AppHandle<R>);
 
 #[cfg(feature = "app")]
 impl<R: Runtime> Host for TauriHost<R> {
-    fn emit_json(&self, event: &'static str, payload: serde_json::Value) {
+    fn emit_json(&self, event: &str, payload: serde_json::Value) {
         if let Err(e) = self.0.emit(event, payload) {
             log::error!("Failed to emit event {event}: {e}");
         }
@@ -74,7 +74,7 @@ impl RecordingHost {
 
 #[cfg(any(test, feature = "integration"))]
 impl Host for RecordingHost {
-    fn emit_json(&self, event: &'static str, payload: serde_json::Value) {
+    fn emit_json(&self, event: &str, payload: serde_json::Value) {
         self.events.lock().push((event.to_string(), payload));
     }
 

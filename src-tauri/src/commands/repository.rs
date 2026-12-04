@@ -20,7 +20,7 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-fn validate_open_url(url: &str) -> Result<()> {
+pub fn validate_open_url(url: &str) -> Result<()> {
     let parsed = Url::parse(url).map_err(|_| AxisError::Other("Invalid URL".to_string()))?;
     match parsed.scheme() {
         "http" | "https" => Ok(()),

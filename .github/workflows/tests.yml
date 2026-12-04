@@ -114,7 +114,7 @@ jobs:
 
       # The Termux agent build: no Tauri, plain tokio runtime.
       - name: Run rust tests without Tauri (agent build)
-        run: cargo test --no-default-features --features agent --lib --manifest-path src-tauri/Cargo.toml
+        run: cargo test --no-default-features --features agent --all-targets --manifest-path src-tauri/Cargo.toml
 
       - name: Codecov
         if: ${{ github.actor != 'dependabot[bot]' }}

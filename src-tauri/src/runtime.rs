@@ -1,7 +1,7 @@
 // Async runtime seam so services do not name `tauri::async_runtime` directly.
 #[cfg(feature = "app")]
 pub use tauri::async_runtime::{spawn, spawn_blocking, JoinHandle};
-// shortcut: plain tokio needs an entered runtime (the agent's `#[tokio::main]`), unlike
+// shortcut: plain tokio needs an entered runtime (the one `agent::run` blocks on), unlike
 // Tauri's global one; give the agent its own global runtime if it ever spawns from a bare thread.
 #[cfg(not(feature = "app"))]
 pub use tokio::{spawn, task::spawn_blocking, task::JoinHandle};

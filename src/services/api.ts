@@ -5,6 +5,8 @@ import type {
   ActionVariables,
   AddSubmoduleOptions,
   AddWorktreeOptions,
+  AgentSetup,
+  AgentStatus,
   AiProvider,
   ApplyMailboxOptions,
   ApplyPatchOptions,
@@ -732,4 +734,11 @@ export const updateApi = {
   downloadAndInstall: () => commands.downloadAndInstallUpdate(),
 
   restart: () => commands.restartApp(),
+};
+
+// The Android app answers these itself instead of forwarding them, so the bindings lack them.
+export const agentApi = {
+  connect: () => invoke<AgentStatus>('agent_connect'),
+
+  setup: () => invoke<AgentSetup>('agent_setup'),
 };

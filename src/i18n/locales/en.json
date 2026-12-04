@@ -1021,6 +1021,10 @@
     },
     "openRepository": {
       "title": "Open Git Repository"
+    },
+    "pathPrompt": {
+      "title": "Enter a path",
+      "hint": "A path in Termux; ~ is the Termux home folder"
     }
   },
   "notifications": {

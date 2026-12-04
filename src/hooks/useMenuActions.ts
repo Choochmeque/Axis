@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,6 +5,7 @@ import { events } from '@/bindings/api';
 import { toast } from '@/hooks';
 import { notifyNewCommits } from '@/lib/actions';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { open } from '@/lib/pathDialog';
 import { remoteApi, stashApi } from '@/services/api';
 import { useDialogStore } from '@/store/dialogStore';
 import { useRepositoryStore } from '@/store/repositoryStore';

@@ -256,7 +256,7 @@ impl Server {
 }
 
 /// Read up to the blank line that ends an HTTP request head.
-async fn read_head(reader: &mut BufReader<OwnedReadHalf>) -> std::io::Result<Vec<u8>> {
+pub(crate) async fn read_head(reader: &mut BufReader<OwnedReadHalf>) -> std::io::Result<Vec<u8>> {
     let mut head = Vec::new();
     let mut limited = reader.take(HEAD_LIMIT);
     while !head.ends_with(b"\r\n\r\n") {
@@ -271,7 +271,7 @@ async fn read_head(reader: &mut BufReader<OwnedReadHalf>) -> std::io::Result<Vec
 }
 
 /// The path of a `GET` request line.
-fn get_path(head: &[u8]) -> Option<&str> {
+pub(crate) fn get_path(head: &[u8]) -> Option<&str> {
     let line = head.split(|&b| b == b'\r').next()?;
     let mut parts = std::str::from_utf8(line).ok()?.split(' ');
     match (parts.next(), parts.next()) {

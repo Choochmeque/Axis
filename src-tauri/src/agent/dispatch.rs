@@ -278,6 +278,7 @@ static COMMANDS: &[(&str, CommandFn)] = agent_commands![
     // Avatar commands
     crate::commands::get_avatar,
     crate::commands::clear_avatar_cache,
+    crate::commands::get_avatar_data_url,
     // Custom actions commands
     crate::commands::list_global_actions,
     crate::commands::save_global_action,

@@ -662,6 +662,8 @@ export const avatarApi = {
   get: (email: string, sha?: string) => commands.getAvatar(email, sha ?? null),
 
   clearCache: () => commands.clearAvatarCache(),
+
+  getDataUrl: (path: string) => commands.getAvatarDataUrl(path),
 };
 
 export const sshKeysApi = {

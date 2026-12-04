@@ -1,6 +1,7 @@
 use crate::error::Result;
 use crate::models::{AvatarResponse, AvatarSource};
 use crate::services::AvatarService;
+use std::path::Path;
 
 axis_command! {
     /// Get avatar for a commit author
@@ -72,5 +73,12 @@ axis_command! {
     pub async fn clear_avatar_cache(state) -> Result<()> {
         let avatar_service = state.avatar_service()?;
         avatar_service.clear_cache()
+    }
+}
+
+axis_command! {
+    /// Read a cached avatar as a `data:` URL; the Android app's webview cannot load the agent's files
+    pub async fn get_avatar_data_url(state, path: String) -> Result<String> {
+        state.avatar_service()?.data_url(Path::new(&path))
     }
 }

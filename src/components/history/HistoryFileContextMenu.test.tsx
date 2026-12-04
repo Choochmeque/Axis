@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { showInFinder } from '@/lib/actions';
 import type { FileDiff } from '@/types';
 import { DiffStatus } from '@/types';
 import { HistoryFileContextMenu } from './HistoryFileContextMenu';
@@ -106,6 +107,18 @@ describe('HistoryFileContextMenu', () => {
     expect(screen.getByText('history.fileContextMenu.openSelectedVersion')).toBeInTheDocument();
     expect(screen.getByText('history.fileContextMenu.showInFinder')).toBeInTheDocument();
     expect(screen.getByText('history.fileContextMenu.copyPath')).toBeInTheDocument();
+  });
+
+  it('should show the file in the file manager when show in finder is clicked', () => {
+    render(
+      <HistoryFileContextMenu file={mockFile}>
+        <span>Trigger</span>
+      </HistoryFileContextMenu>
+    );
+
+    fireEvent.click(screen.getByText('history.fileContextMenu.showInFinder'));
+
+    expect(showInFinder).toHaveBeenCalledWith('/test/repo/src/components/Test.tsx');
   });
 
   it('should render external diff option', () => {

@@ -91,6 +91,7 @@ vi.mock('../../hooks', () => ({
   useKeyboardShortcuts: vi.fn(),
 }));
 
+import { showInFinder } from '@/lib/actions';
 import { Toolbar } from './Toolbar';
 
 describe('Toolbar', () => {
@@ -273,6 +274,16 @@ describe('Toolbar', () => {
 
     fireEvent.click(screen.getByTitle('toolbar.settings'));
     expect(mockOpenRepositorySettingsDialog).toHaveBeenCalled();
+  });
+
+  it('should show the repository in the file manager when show in finder is clicked', () => {
+    mockRepository.current = { path: '/test', currentBranch: 'main', isUnborn: false };
+    mockStatus.current = { staged: [] };
+
+    render(<Toolbar />);
+
+    fireEvent.click(screen.getByTitle('toolbar.showInFinder'));
+    expect(showInFinder).toHaveBeenCalledWith('/test');
   });
 
   it('shows the folder and terminal buttons on desktop only', () => {

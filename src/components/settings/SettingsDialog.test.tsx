@@ -245,6 +245,19 @@ describe('SettingsDialog', () => {
     });
   });
 
+  it('should save the auto-update setting when it is toggled', async () => {
+    render(<SettingsDialog isOpen={true} onClose={() => {}} />);
+
+    fireEvent.click(await screen.findByLabelText('Check for updates automatically'));
+    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ autoUpdateEnabled: false })
+      );
+    });
+  });
+
   it('should show check now button on appearance tab', async () => {
     render(<SettingsDialog isOpen={true} onClose={() => {}} />);
 

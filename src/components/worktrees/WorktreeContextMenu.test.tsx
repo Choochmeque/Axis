@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { showInFinder } from '@/lib/actions';
 import type { Worktree } from '@/types';
 import { WorktreeContextMenu } from './WorktreeContextMenu';
 
@@ -216,6 +217,18 @@ describe('WorktreeContextMenu', () => {
     fireEvent.click(screen.getByText('worktrees.contextMenu.switch'));
 
     expect(onSwitch).toHaveBeenCalled();
+  });
+
+  it('should show the worktree in the file manager when open in finder is clicked', () => {
+    render(
+      <WorktreeContextMenu worktree={mockWorktree}>
+        <span>Trigger</span>
+      </WorktreeContextMenu>
+    );
+
+    fireEvent.click(screen.getByText('worktrees.contextMenu.openInFinder'));
+
+    expect(showInFinder).toHaveBeenCalledWith('/path/to/worktree');
   });
 
   it('should call lock API when lock is clicked', async () => {

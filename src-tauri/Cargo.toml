@@ -95,6 +95,8 @@ tauri-plugin-webdriver = { version = "0.2", optional = true }
 
 # Agent (Termux) transport
 hmac = { version = "0.13", optional = true }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"], optional = true }
+futures-util = { version = "0.3", default-features = false, features = ["sink"], optional = true }
 
 [features]
 default = ["app"]
@@ -115,7 +117,7 @@ app = [
     "dep:tauri-plugin-single-instance",
     "dep:tauri-plugin-updater",
 ]
-agent = ["dep:hmac"]
+agent = ["dep:hmac", "dep:tokio-tungstenite", "dep:futures-util"]
 integration = []
 e2e = ["app", "tauri-plugin-webdriver"]
 

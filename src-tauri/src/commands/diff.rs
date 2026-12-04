@@ -1,6 +1,5 @@
 use crate::error::Result;
 use crate::models::{DiffOptions, DiffTarget, FileDiff};
-#[cfg(feature = "app")]
 use crate::state::AppState;
 #[cfg(feature = "app")]
 use tauri::ipc::Response;
@@ -54,11 +53,16 @@ pub async fn get_file_blob(
     path: String,
     commit_oid: Option<String>,
 ) -> Result<Response> {
-    let data = state
+    let data = file_blob(&state, &path, commit_oid.as_deref()).await?;
+    Ok(Response::new(data))
+}
+
+/// The raw bytes behind `get_file_blob`, which the agent sends as a binary frame.
+pub async fn file_blob(state: &AppState, path: &str, commit_oid: Option<&str>) -> Result<Vec<u8>> {
+    state
         .get_git_service()?
         .read()
         .await
-        .get_file_blob(&path, commit_oid.as_deref())
-        .await?;
-    Ok(Response::new(data))
+        .get_file_blob(path, commit_oid)
+        .await
 }

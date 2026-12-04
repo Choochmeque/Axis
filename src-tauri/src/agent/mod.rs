@@ -5,6 +5,7 @@ mod dispatch;
 pub mod host;
 pub mod lifecycle;
 pub mod protocol;
+pub mod server;
 
 use crate::error::AxisError;
 use crate::state::AppState;

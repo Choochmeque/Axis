@@ -1,7 +1,11 @@
-use crate::error::{AxisError, Result};
+#[cfg(feature = "app")]
+use crate::error::AxisError;
+use crate::error::Result;
 use serde::Serialize;
 use std::sync::Arc;
+#[cfg(feature = "app")]
 use tauri::{AppHandle, Emitter, Runtime, Wry};
+#[cfg(feature = "app")]
 use tauri_plugin_opener::OpenerExt;
 
 /// What services need from their environment: emit events and open URLs.
@@ -26,8 +30,10 @@ pub fn emit<E: AxisEvent>(host: &dyn Host, event: &E) {
 }
 
 // Generic over the runtime so tests can wrap a `MockRuntime` handle.
+#[cfg(feature = "app")]
 pub struct TauriHost<R: Runtime = Wry>(pub AppHandle<R>);
 
+#[cfg(feature = "app")]
 impl<R: Runtime> Host for TauriHost<R> {
     fn emit_json(&self, event: &'static str, payload: serde_json::Value) {
         if let Err(e) = self.0.emit(event, payload) {

@@ -17,7 +17,7 @@
 //! ```
 //!
 //! Expands to:
-//! - `#[tauri::command] #[specta::specta] pub async fn rename_branch(state: tauri::State<'_, AppState>, ..)`
+//! - With the `app` feature, `#[tauri::command] #[specta::specta] pub async fn rename_branch(state: tauri::State<'_, AppState>, ..)`
 //!   with the same name, params and doc comment, so bindings and `collect_commands!` are unchanged.
 //! - `pub mod rename_branch { pub async fn run(state: &AppState, ..) }` holding the body.
 //! - With the `agent` feature, `rename_branch::call(&AppState, serde_json::Value)`, which reads
@@ -38,6 +38,7 @@ macro_rules! axis_command {
         ) -> $ret:ty $body:block
     ) => {
         $(#[$attr])*
+        #[cfg(feature = "app")]
         #[tauri::command]
         #[specta::specta]
         #[allow(clippy::used_underscore_binding)] // stateless commands name the param `_state`

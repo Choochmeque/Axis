@@ -27,6 +27,7 @@ mod staging;
 mod stash;
 mod submodules;
 mod tags;
+#[cfg(feature = "app")]
 mod update;
 mod worktrees;
 
@@ -56,5 +57,6 @@ pub use staging::*;
 pub use stash::*;
 pub use submodules::*;
 pub use tags::*;
+#[cfg(feature = "app")]
 pub use update::*;
 pub use worktrees::*;

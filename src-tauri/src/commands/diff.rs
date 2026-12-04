@@ -1,7 +1,10 @@
 use crate::error::Result;
 use crate::models::{DiffOptions, DiffTarget, FileDiff};
+#[cfg(feature = "app")]
 use crate::state::AppState;
+#[cfg(feature = "app")]
 use tauri::ipc::Response;
+#[cfg(feature = "app")]
 use tauri::State;
 
 axis_command! {
@@ -44,6 +47,7 @@ axis_command! {
 }
 
 /// Get file content at a specific commit (or working tree if no commit specified)
+#[cfg(feature = "app")]
 #[tauri::command]
 pub async fn get_file_blob(
     state: State<'_, AppState>,

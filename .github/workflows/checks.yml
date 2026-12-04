@@ -123,6 +123,19 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features --manifest-path src-tauri/Cargo.toml -- -D warnings -D clippy::unwrap_used
 
+      - name: Run Clippy without Tauri (agent build)
+        run: cargo clippy --no-default-features --features agent --lib --manifest-path src-tauri/Cargo.toml -- -D warnings -D clippy::unwrap_used
+
+      - name: Agent build pulls in no Tauri crates
+        shell: bash
+        run: |
+          # Capture first so a failing `cargo tree` fails the step instead of passing the grep.
+          tree="$(cargo tree --manifest-path src-tauri/Cargo.toml --no-default-features --features agent -e normal,build)"
+          if grep -E ' tauri(-build|-specta|-plugin-[a-z-]+)? v' <<<"$tree"; then
+            echo "::error::The agent build depends on the Tauri crates listed above"
+            exit 1
+          fi
+
       - name: Run audit
         working-directory: src-tauri
         run: cargo deny check advisories || true # don't fail if advisories found, just warn

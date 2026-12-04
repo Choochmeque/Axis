@@ -6,9 +6,17 @@ use crate::models::{
 };
 use crate::services::{GitService, ProgressContext};
 use std::path::PathBuf;
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
+#[cfg(any(
+    all(
+        feature = "app",
+        any(target_os = "macos", target_os = "windows", target_os = "linux")
+    ),
+    test
+))]
 use std::process::Command;
+#[cfg(feature = "app")]
 use tauri::AppHandle;
+#[cfg(feature = "app")]
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
@@ -22,7 +30,7 @@ fn validate_open_url(url: &str) -> Result<()> {
     }
 }
 
-#[cfg(any(target_os = "windows", test))]
+#[cfg(any(all(feature = "app", target_os = "windows"), test))]
 fn windows_terminal_command(path: &std::path::Path) -> Command {
     let mut command = Command::new("cmd");
     command.args(["/k"]).current_dir(path);
@@ -260,6 +268,7 @@ axis_command! {
     }
 }
 
+#[cfg(feature = "app")]
 #[tauri::command]
 #[specta::specta]
 pub async fn show_in_folder(app_handle: AppHandle, path: String) -> Result<()> {
@@ -282,6 +291,7 @@ axis_command! {
     }
 }
 
+#[cfg(feature = "app")]
 #[tauri::command]
 #[specta::specta]
 pub async fn open_terminal(path: String) -> Result<()> {
@@ -392,7 +402,7 @@ mod tests {
         assert!(!args.iter().any(|arg| arg.contains("repo")));
     }
 
-    #[cfg(target_os = "android")]
+    #[cfg(all(target_os = "android", feature = "app"))]
     #[tokio::test]
     async fn open_terminal_is_unsupported_on_android() {
         let err = open_terminal(env!("CARGO_MANIFEST_DIR").to_string())

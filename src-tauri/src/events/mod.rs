@@ -38,7 +38,7 @@ axis_events! {
     WatchErrorEvent => "watch-error-event",
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "app"))]
 mod tests {
     use super::*;
 

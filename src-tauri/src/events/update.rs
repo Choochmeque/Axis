@@ -1,9 +1,10 @@
 use serde::Serialize;
 use specta::Type;
-use tauri_specta::Event;
 
-#[derive(Clone, Serialize, Type, Event, Debug)]
+#[derive(Clone, Serialize, Type, Debug)]
+#[cfg_attr(feature = "app", derive(tauri_specta::Event))]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(feature = "app"), allow(dead_code))] // only the app exports it (collect_events!)
 pub struct UpdateDownloadProgressEvent {
     pub downloaded: u64,
     pub total: Option<u64>,

@@ -24,6 +24,7 @@ mod ssh_keys;
 mod stash;
 mod submodule;
 mod tag;
+#[cfg(feature = "app")]
 mod update;
 mod worktree;
 
@@ -53,5 +54,6 @@ pub use ssh_keys::*;
 pub use stash::*;
 pub use submodule::*;
 pub use tag::*;
+#[cfg(feature = "app")]
 pub use update::*;
 pub use worktree::*;

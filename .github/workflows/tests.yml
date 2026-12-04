@@ -106,11 +106,15 @@ jobs:
 
       - name: Run rust tests with coverage
         if: ${{ github.actor != 'dependabot[bot]' }}
-        run: cargo llvm-cov --workspace --all-targets --manifest-path src-tauri/Cargo.toml --lcov --output-path coverage.lcov
+        run: cargo llvm-cov --workspace --all-targets --features agent --manifest-path src-tauri/Cargo.toml --lcov --output-path coverage.lcov
 
       - name: Run rust tests without coverage (for dependabot)
         if: ${{ github.actor == 'dependabot[bot]' }}
-        run: cargo test --workspace --all-targets --manifest-path src-tauri/Cargo.toml
+        run: cargo test --workspace --all-targets --features agent --manifest-path src-tauri/Cargo.toml
+
+      # The Termux agent build: no Tauri, plain tokio runtime.
+      - name: Run rust tests without Tauri (agent build)
+        run: cargo test --no-default-features --features agent --lib --manifest-path src-tauri/Cargo.toml
 
       - name: Codecov
         if: ${{ github.actor != 'dependabot[bot]' }}

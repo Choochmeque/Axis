@@ -8,6 +8,7 @@ mod commands;
 mod error;
 mod events;
 pub mod host;
+#[cfg(feature = "app")]
 mod menu;
 #[cfg(feature = "integration")]
 pub mod models;
@@ -21,17 +22,24 @@ mod services;
 mod state;
 mod storage;
 
+#[cfg(feature = "app")]
 use host::TauriHost;
+#[cfg(feature = "app")]
 use state::AppState;
+#[cfg(feature = "app")]
 use std::sync::Arc;
+#[cfg(feature = "app")]
 use storage::Database;
+#[cfg(feature = "app")]
 use tauri::Manager;
 
+#[cfg(feature = "app")]
 use tauri_specta::{collect_commands, collect_events};
 
 // Allow many lines: this function registers all Tauri commands and events.
 // It's a configuration function that should stay together for maintainability.
 #[allow(clippy::too_many_lines)]
+#[cfg(feature = "app")]
 fn get_specta_builder() -> tauri_specta::Builder {
     tauri_specta::Builder::new()
         .commands(collect_commands![
@@ -345,6 +353,7 @@ fn get_specta_builder() -> tauri_specta::Builder {
 /// - Database initialization fails
 /// - Menu creation or setup fails
 /// - The Tauri application fails to start
+#[cfg(feature = "app")]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::large_stack_frames)] // tauri::generate_context!() creates large Context struct
 pub fn run() {
@@ -430,7 +439,7 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "app"))]
 mod specta_export {
     use tauri_specta::ErrorHandlingMode;
 

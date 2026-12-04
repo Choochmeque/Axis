@@ -93,6 +93,9 @@ specta-typescript = { version = "0.0.9", optional = true }
 # For testing
 tauri-plugin-webdriver = { version = "0.2", optional = true }
 
+# Agent (Termux) transport
+hmac = { version = "0.13", optional = true }
+
 [features]
 default = ["app"]
 # The Tauri desktop/mobile app. Off for the Tauri-free agent build
@@ -112,7 +115,7 @@ app = [
     "dep:tauri-plugin-single-instance",
     "dep:tauri-plugin-updater",
 ]
-agent = []
+agent = ["dep:hmac"]
 integration = []
 e2e = ["app", "tauri-plugin-webdriver"]
 

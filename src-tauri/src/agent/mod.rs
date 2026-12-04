@@ -1,5 +1,6 @@
 //! Tauri-free command dispatch for the remote agent: `{command, args}` JSON in, JSON out.
 
+pub mod auth;
 mod dispatch;
 
 use crate::error::AxisError;

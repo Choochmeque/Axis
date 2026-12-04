@@ -1,6 +1,6 @@
 //! Loopback server: unauthenticated `GET /health` and the authenticated `GET /rpc` WebSocket.
 //!
-//! The wire protocol is in `docs/superpowers/plans/2026-12-04-android-agent-plan-2-agent-binary.md`.
+//! The messages are in `protocol.rs`; the handshake that opens each socket is in `auth.rs`.
 
 use super::auth::{self, Nonce, Role, Token};
 use super::host::AgentHost;

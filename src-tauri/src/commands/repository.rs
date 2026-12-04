@@ -5,11 +5,10 @@ use crate::models::{
     SshCredentials,
 };
 use crate::services::{GitService, ProgressContext};
-use crate::state::AppState;
 use std::path::PathBuf;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
 use std::process::Command;
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
@@ -339,31 +338,11 @@ pub async fn open_terminal(path: String) -> Result<()> {
     Ok(())
 }
 
-#[tauri::command]
-#[specta::specta]
-#[allow(clippy::needless_pass_by_value)] // Tauri State extractor requires owned type
-pub fn cancel_operation(state: State<'_, AppState>, operation_id: String) -> bool {
-    state.progress_registry().cancel(&operation_id)
-}
-
-/// Agent entry for `cancel_operation`, written by hand because `axis_command!` only emits
-/// async commands and Tauri requires async commands taking `State` to return `Result`.
-pub mod cancel_operation {
-    #[cfg(feature = "agent")]
-    pub fn call(
-        state: &crate::state::AppState,
-        args: serde_json::Value,
-    ) -> crate::agent::CommandFuture<'_> {
-        #[derive(serde::Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Args {
-            operation_id: String,
-        }
-
-        Box::pin(async move {
-            let Args { operation_id } = crate::agent::parse_args("cancel_operation", args)?;
-            crate::agent::into_reply(Ok(state.progress_registry().cancel(&operation_id)))
-        })
+// Returns `Result` because Tauri async commands taking `State` must; api.ts is unchanged
+// (`Promise<boolean>`) since bindings use `ErrorHandlingMode::Throw`.
+axis_command! {
+    pub async fn cancel_operation(state, operation_id: String) -> Result<bool> {
+        Ok(state.progress_registry().cancel(&operation_id))
     }
 }
 

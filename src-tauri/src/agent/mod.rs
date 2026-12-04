@@ -2,6 +2,8 @@
 
 pub mod auth;
 mod dispatch;
+pub mod host;
+pub mod protocol;
 
 use crate::error::AxisError;
 use crate::state::AppState;

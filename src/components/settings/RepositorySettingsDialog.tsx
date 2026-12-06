@@ -53,7 +53,7 @@ import type {
   SshKey,
   SshKeyInfo,
 } from '@/types';
-import { GitHookType, SigningFormat, SshKeyFormat } from '@/types';
+import { GitHookType, SigningFormat } from '@/types';
 import { RepoActionsSettings } from './RepoActionsSettings';
 
 interface RepositorySettingsDialogProps {
@@ -679,13 +679,11 @@ function RemotesSettings({ remotes, onRemotesChange }: RemotesSettingsProps) {
                             <SelectItem value="auto">
                               {t('repoSettings.remotes.sshKey.auto')}
                             </SelectItem>
-                            {sshKeyInfos
-                              .filter((key) => key.format !== SshKeyFormat.OpenSsh)
-                              .map((key) => (
-                                <SelectItem key={key.path} value={key.path}>
-                                  {key.comment || key.path.split('/').pop() || key.path}
-                                </SelectItem>
-                              ))}
+                            {sshKeyInfos.map((key) => (
+                              <SelectItem key={key.path} value={key.path}>
+                                {key.comment || key.path.split('/').pop() || key.path}
+                              </SelectItem>
+                            ))}
                           </Select>
                         </div>
                       )}

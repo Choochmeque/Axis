@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { settingsApi } from '@/services/api';
+import { settingsApi, sshKeysApi } from '@/services/api';
 import { renderWithQuery as render } from '@/test/renderWithQuery';
-import { AiProvider, SigningFormat, Theme } from '@/types';
+import { AiProvider, SigningFormat, SshKeyAlgorithm, SshKeyFormat, Theme } from '@/types';
+import type { SshKeyInfo } from '@/types';
 import { SettingsDialog } from './SettingsDialog';
 
 // Mock the API
@@ -114,6 +115,7 @@ describe('SettingsDialog', () => {
     vi.clearAllMocks();
     vi.mocked(settingsApi.get).mockResolvedValue(mockSettings);
     vi.mocked(settingsApi.save).mockResolvedValue(null);
+    vi.mocked(sshKeysApi.list).mockResolvedValue([]);
     mockUpdateSettings.mockResolvedValue(undefined);
     mockUpdateStoreState = {
       isChecking: false,
@@ -352,5 +354,31 @@ describe('SettingsDialog', () => {
       expect(screen.getByText('Warn about large binary files')).toBeInTheDocument();
       expect(screen.getByText('Size threshold')).toBeInTheDocument();
     });
+  });
+
+  it('should list SSH keys of every format in the default SSH key select', async () => {
+    const key = (name: string, format: SshKeyFormat): SshKeyInfo => ({
+      path: `/home/user/.ssh/${name}`,
+      publicKeyPath: `/home/user/.ssh/${name}.pub`,
+      keyType: SshKeyAlgorithm.Ed25519,
+      format,
+      comment: null,
+      fingerprint: null,
+      bits: null,
+      createdAt: null,
+    });
+    vi.mocked(sshKeysApi.list).mockResolvedValue([
+      key('id_openssh', SshKeyFormat.OpenSsh),
+      key('id_encrypted_openssh', SshKeyFormat.EncryptedOpenSsh),
+      key('id_pem', SshKeyFormat.Unencrypted),
+    ]);
+
+    render(<SettingsDialog isOpen={true} onClose={() => {}} />);
+    fireEvent.click(await screen.findByText('Git'));
+    fireEvent.click(await screen.findByLabelText('Default SSH Key'));
+
+    for (const name of ['id_openssh', 'id_encrypted_openssh', 'id_pem']) {
+      expect(await screen.findByRole('option', { name })).toBeInTheDocument();
+    }
   });
 });

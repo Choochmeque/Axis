@@ -2,14 +2,21 @@
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 
+#[cfg(feature = "agent")]
+pub mod agent;
 mod commands;
 mod error;
 mod events;
+pub mod host;
+#[cfg(feature = "app")]
 mod menu;
 #[cfg(feature = "integration")]
 pub mod models;
 #[cfg(not(feature = "integration"))]
 mod models;
+#[cfg(all(feature = "app", feature = "agent"))]
+pub mod proxy;
+pub mod runtime;
 #[cfg(feature = "integration")]
 pub mod services;
 #[cfg(not(feature = "integration"))]
@@ -17,15 +24,24 @@ mod services;
 mod state;
 mod storage;
 
+#[cfg(feature = "app")]
+use host::TauriHost;
+#[cfg(feature = "app")]
 use state::AppState;
+#[cfg(feature = "app")]
+use std::sync::Arc;
+#[cfg(feature = "app")]
 use storage::Database;
+#[cfg(feature = "app")]
 use tauri::Manager;
 
+#[cfg(feature = "app")]
 use tauri_specta::{collect_commands, collect_events};
 
 // Allow many lines: this function registers all Tauri commands and events.
 // It's a configuration function that should stay together for maintainability.
 #[allow(clippy::too_many_lines)]
+#[cfg(feature = "app")]
 fn get_specta_builder() -> tauri_specta::Builder {
     tauri_specta::Builder::new()
         .commands(collect_commands![
@@ -298,6 +314,7 @@ fn get_specta_builder() -> tauri_specta::Builder {
             // Avatar commands
             crate::commands::get_avatar,
             crate::commands::clear_avatar_cache,
+            crate::commands::get_avatar_data_url,
             // Custom actions commands
             crate::commands::list_global_actions,
             crate::commands::save_global_action,
@@ -339,7 +356,9 @@ fn get_specta_builder() -> tauri_specta::Builder {
 /// - Database initialization fails
 /// - Menu creation or setup fails
 /// - The Tauri application fails to start
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[cfg(feature = "app")]
+// On Android with the agent feature, `proxy::run` is the entry point.
+#[cfg_attr(all(mobile, not(feature = "agent")), tauri::mobile_entry_point)]
 #[allow(clippy::large_stack_frames)] // tauri::generate_context!() creates large Context struct
 pub fn run() {
     env_logger::init();
@@ -349,14 +368,18 @@ pub fn run() {
     let extra_handler: Box<tauri::ipc::InvokeHandler<tauri::Wry>> =
         Box::new(tauri::generate_handler![crate::commands::get_file_blob]);
 
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}));
+    let builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}));
 
     #[cfg(feature = "e2e")]
     let builder = builder.plugin(tauri_plugin_webdriver::init());
 
-    builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    let builder = builder
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -390,8 +413,8 @@ pub fn run() {
 
             let app_state = AppState::new(database);
 
-            // Set the app handle so GitService can create file watchers
-            app_state.set_app_handle(app.handle().clone());
+            // Attach the host so services can emit events and open URLs
+            app_state.attach_host(Arc::new(TauriHost(app.handle().clone())), app_data_dir);
 
             // Start background fetch service with configured interval
             if let Err(e) = app_state.start_background_fetch(auto_fetch_interval) {
@@ -401,19 +424,26 @@ pub fn run() {
             app.manage(app_state);
 
             // Create and set the application menu
-            let menu = menu::create_menu(app.handle()).expect("Failed to create menu");
-            app.set_menu(menu).expect("Failed to set menu");
+            #[cfg(desktop)]
+            {
+                let menu = menu::create_menu(app.handle()).expect("Failed to create menu");
+                app.set_menu(menu).expect("Failed to set menu");
+            }
 
             Ok(())
-        })
-        .on_menu_event(|app, event| {
-            menu::handle_menu_event(app, event.id());
-        })
+        });
+
+    #[cfg(desktop)]
+    let builder = builder.on_menu_event(|app, event| {
+        menu::handle_menu_event(app, event.id());
+    });
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "app"))]
 mod specta_export {
     use tauri_specta::ErrorHandlingMode;
 

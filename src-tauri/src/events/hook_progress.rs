@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use strum::{Display, EnumString};
-use tauri_specta::Event;
 
 use crate::models::GitHookType;
 
@@ -16,7 +15,8 @@ pub enum HookStage {
 }
 
 /// Progress update for hook execution
-#[derive(Clone, Serialize, Type, Event, Debug)]
+#[derive(Clone, Serialize, Type, Debug)]
+#[cfg_attr(feature = "app", derive(tauri_specta::Event))]
 #[serde(rename_all = "camelCase")]
 pub struct HookProgressEvent {
     pub operation_id: String,

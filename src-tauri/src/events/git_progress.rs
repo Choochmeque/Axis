@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use strum::{Display, EnumString};
-use tauri_specta::Event;
 
 #[derive(Clone, Copy, Serialize, Deserialize, Type, Display, EnumString, Debug, PartialEq, Eq)]
 #[serde(rename_all = "PascalCase")]
@@ -29,7 +28,8 @@ pub enum ProgressStage {
 }
 
 /// Progress update for git operations (clone, fetch, push, pull)
-#[derive(Clone, Serialize, Type, Event, Debug)]
+#[derive(Clone, Serialize, Type, Debug)]
+#[cfg_attr(feature = "app", derive(tauri_specta::Event))]
 #[serde(rename_all = "camelCase")]
 pub struct GitOperationProgressEvent {
     pub operation_id: String,

@@ -701,3 +701,12 @@ export const ActionStorageType: { [K in ActionStorageTypeType]: K } = {
 export type ActionStorageType = ActionStorageTypeType;
 
 /* eslint-enable @typescript-eslint/naming-convention */
+
+/** What `agent_connect` found on Android; anything but `Connected` needs the user in Termux. */
+export type AgentStatus = 'Connected' | 'NotSetUp' | 'NotRunning' | 'Outdated' | 'Rejected';
+
+/** The script that installs the agent in Termux, and the line that starts it once installed. */
+export interface AgentSetup {
+  script: string;
+  startCommand: string;
+}

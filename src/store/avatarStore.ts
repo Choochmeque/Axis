@@ -1,6 +1,7 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 
+import { isAndroid } from '@/lib/platform';
 import { avatarApi } from '@/services/api';
 import type { AvatarResponse } from '@/types';
 
@@ -25,7 +26,7 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
     }
 
     try {
-      const response = await avatarApi.get(email, sha);
+      const response = await loadAvatar(email, sha);
       set((state) => {
         const newAvatars = new Map(state.avatars);
         newAvatars.set(key, response);
@@ -52,7 +53,7 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
     const cached = get().avatars.get(key);
 
     if (cached?.path) {
-      return convertFileSrc(cached.path);
+      return toSrc(cached.path);
     }
 
     return null;
@@ -64,5 +65,18 @@ export function getAvatarSrcUrl(response: AvatarResponse | null): string | null 
   if (!response?.path) {
     return null;
   }
-  return convertFileSrc(response.path);
+  return toSrc(response.path);
+}
+
+// On Android the files are in Termux, out of the webview's reach, so `path` holds a data URL.
+async function loadAvatar(email: string, sha?: string): Promise<AvatarResponse> {
+  const response = await avatarApi.get(email, sha);
+  if (!isAndroid || !response.path) {
+    return response;
+  }
+  return { ...response, path: await avatarApi.getDataUrl(response.path) };
+}
+
+function toSrc(path: string): string {
+  return isAndroid ? path : convertFileSrc(path);
 }

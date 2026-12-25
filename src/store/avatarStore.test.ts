@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { convertFileSrc } from '@tauri-apps/api/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AvatarResponse, AvatarSource } from '@/types';
 import { getAvatarSrcUrl, useAvatarStore } from './avatarStore';
 
@@ -6,6 +7,14 @@ vi.mock('@/services/api', () => ({
   avatarApi: {
     get: vi.fn(),
     clearCache: vi.fn(),
+    getDataUrl: vi.fn(),
+  },
+}));
+
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
   },
 }));
 
@@ -190,6 +199,38 @@ describe('avatarStore', () => {
       const url = getAvatarSrcUrl(response);
 
       expect(url).toBeNull();
+    });
+  });
+  describe('on Android', () => {
+    const dataUrl = 'data:image/png;base64,AA==';
+
+    beforeEach(() => {
+      platform.isAndroid = true;
+    });
+
+    afterEach(() => {
+      platform.isAndroid = false;
+    });
+
+    it('stores the avatar as a data URL and uses it as is', async () => {
+      vi.mocked(avatarApi.get).mockResolvedValue(makeAvatar('/cache/avatar.png'));
+      vi.mocked(avatarApi.getDataUrl).mockResolvedValue(dataUrl);
+
+      const result = await useAvatarStore.getState().getAvatar('test@example.com');
+
+      expect(avatarApi.getDataUrl).toHaveBeenCalledWith('/cache/avatar.png');
+      expect(result).toEqual(makeAvatar(dataUrl));
+      expect(useAvatarStore.getState().getAvatarUrl('test@example.com')).toBe(dataUrl);
+      expect(getAvatarSrcUrl(result)).toBe(dataUrl);
+      expect(convertFileSrc).not.toHaveBeenCalled();
+    });
+
+    it('does not ask for a data URL when there is no avatar file', async () => {
+      vi.mocked(avatarApi.get).mockResolvedValue(makeAvatar(null, 'Default'));
+
+      await useAvatarStore.getState().getAvatar('test@example.com');
+
+      expect(avatarApi.getDataUrl).not.toHaveBeenCalled();
     });
   });
 });

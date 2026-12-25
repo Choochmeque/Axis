@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from '@/hooks';
 import { showInFinder } from '@/lib/actions';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { isAndroid } from '@/lib/platform';
 import { testId } from '@/lib/utils';
 import { shellApi } from '@/services/api';
 import { useDialogStore } from '@/store/dialogStore';
@@ -183,22 +184,26 @@ export function Toolbar() {
 
       {repository && (
         <div className="flex items-center gap-0.5">
-          <button
-            className={toolbarButtonClass}
-            onClick={() => repository?.path && showInFinder(repository.path)}
-            title={t('toolbar.showInFinder')}
-          >
-            <FolderOpen size={18} />
-            <span>{t('toolbar.showInFinder')}</span>
-          </button>
-          <button
-            className={toolbarButtonClass}
-            onClick={handleOpenTerminal}
-            title={t('toolbar.terminal')}
-          >
-            <Terminal size={18} />
-            <span>{t('toolbar.terminal')}</span>
-          </button>
+          {!isAndroid && (
+            <>
+              <button
+                className={toolbarButtonClass}
+                onClick={() => repository?.path && showInFinder(repository.path)}
+                title={t('toolbar.showInFinder')}
+              >
+                <FolderOpen size={18} />
+                <span>{t('toolbar.showInFinder')}</span>
+              </button>
+              <button
+                className={toolbarButtonClass}
+                onClick={handleOpenTerminal}
+                title={t('toolbar.terminal')}
+              >
+                <Terminal size={18} />
+                <span>{t('toolbar.terminal')}</span>
+              </button>
+            </>
+          )}
           <button
             className={toolbarButtonClass}
             onClick={openRepositorySettingsDialog}

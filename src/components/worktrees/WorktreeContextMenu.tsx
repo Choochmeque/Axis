@@ -6,6 +6,7 @@ import { ContextMenu, MenuItem, MenuSeparator } from '@/components/ui';
 import { toast } from '@/hooks';
 import { copyToClipboard, showInFinder } from '@/lib/actions';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { isAndroid } from '@/lib/platform';
 import { worktreeApi } from '@/services/api';
 import { useRepositoryStore } from '@/store/repositoryStore';
 import type { Worktree } from '@/types';
@@ -58,9 +59,11 @@ export function WorktreeContextMenu({ worktree, children, onSwitch }: WorktreeCo
           </>
         )}
 
-        <MenuItem icon={FolderOpen} onSelect={() => showInFinder(worktree.path)}>
-          {t('worktrees.contextMenu.openInFinder')}
-        </MenuItem>
+        {!isAndroid && (
+          <MenuItem icon={FolderOpen} onSelect={() => showInFinder(worktree.path)}>
+            {t('worktrees.contextMenu.openInFinder')}
+          </MenuItem>
+        )}
 
         <MenuItem icon={Copy} onSelect={() => copyToClipboard(worktree.path)}>
           {t('worktrees.contextMenu.copyPath')}

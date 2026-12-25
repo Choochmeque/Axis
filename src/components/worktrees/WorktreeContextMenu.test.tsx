@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { showInFinder } from '@/lib/actions';
 import type { Worktree } from '@/types';
 import { WorktreeContextMenu } from './WorktreeContextMenu';
+
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('@/lib/platform', () => ({
+  get isAndroid() {
+    return platform.isAndroid;
+  },
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -85,6 +93,7 @@ describe('WorktreeContextMenu', () => {
   };
 
   beforeEach(() => {
+    platform.isAndroid = false;
     vi.clearAllMocks();
   });
 
@@ -210,6 +219,18 @@ describe('WorktreeContextMenu', () => {
     expect(onSwitch).toHaveBeenCalled();
   });
 
+  it('should show the worktree in the file manager when open in finder is clicked', () => {
+    render(
+      <WorktreeContextMenu worktree={mockWorktree}>
+        <span>Trigger</span>
+      </WorktreeContextMenu>
+    );
+
+    fireEvent.click(screen.getByText('worktrees.contextMenu.openInFinder'));
+
+    expect(showInFinder).toHaveBeenCalledWith('/path/to/worktree');
+  });
+
   it('should call lock API when lock is clicked', async () => {
     mockLock.mockResolvedValue(undefined);
     mockLoadWorktrees.mockResolvedValue(undefined);
@@ -243,5 +264,18 @@ describe('WorktreeContextMenu', () => {
     await waitFor(() => {
       expect(mockUnlock).toHaveBeenCalledWith('/path/to/worktree');
     });
+  });
+
+  it('hides open in finder on Android', () => {
+    platform.isAndroid = true;
+
+    render(
+      <WorktreeContextMenu worktree={mockWorktree}>
+        <span>Trigger</span>
+      </WorktreeContextMenu>
+    );
+
+    expect(screen.queryByText('worktrees.contextMenu.openInFinder')).toBeNull();
+    expect(screen.getByText('worktrees.contextMenu.copyPath')).toBeInTheDocument();
   });
 });

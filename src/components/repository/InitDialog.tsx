@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { FolderOpen, FolderPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +15,7 @@ import {
   Input,
 } from '@/components/ui';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { open } from '@/lib/pathDialog';
 import { testId } from '@/lib/utils';
 import { repositoryApi } from '@/services/api';
 import { useRepositoryStore } from '@/store/repositoryStore';

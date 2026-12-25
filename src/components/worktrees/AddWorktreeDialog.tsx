@@ -1,4 +1,3 @@
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { FolderOpen, GitFork } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +16,7 @@ import {
 } from '@/components/ui';
 import { toast, useOperation } from '@/hooks';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { open as openDialog } from '@/lib/pathDialog';
 import { branchApi, worktreeApi } from '@/services/api';
 import { useRepositoryStore } from '@/store/repositoryStore';
 import type { Branch } from '@/types';

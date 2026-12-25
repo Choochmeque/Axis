@@ -1110,6 +1110,12 @@ async clearAvatarCache() : Promise<null> {
     return await TAURI_INVOKE("clear_avatar_cache");
 },
 /**
+ * Read a cached avatar as a `data:` URL; the Android app's webview cannot load the agent's files
+ */
+async getAvatarDataUrl(path: string) : Promise<string> {
+    return await TAURI_INVOKE("get_avatar_data_url", { path });
+},
+/**
  * List all global actions
  */
 async listGlobalActions() : Promise<CustomAction[]> {

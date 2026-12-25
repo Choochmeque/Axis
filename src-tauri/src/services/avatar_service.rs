@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use base64::{engine::general_purpose::STANDARD, Engine};
 use md5::{Digest, Md5};
 
 use crate::error::{AxisError, Result};
@@ -112,6 +113,26 @@ impl AvatarService {
             .map_err(|e| AxisError::Other(format!("Failed to write avatar cache: {e}")))?;
 
         Ok(file_path.to_string_lossy().to_string())
+    }
+
+    /// A cached avatar as a `data:` URL, for a webview that cannot load the file itself.
+    /// Reads only files inside the cache.
+    pub fn data_url(&self, path: &Path) -> Result<String> {
+        let shown = path.display();
+        let refused = || AxisError::Other(format!("Not a cached avatar: {shown}"));
+        let file = path.canonicalize().map_err(|_| refused())?;
+        if !file.starts_with(self.cache_dir.canonicalize()?) {
+            return Err(refused());
+        }
+        let mime = match file.extension().and_then(|ext| ext.to_str()) {
+            Some("png") => "image/png",
+            Some("jpg") => "image/jpeg",
+            Some("gif") => "image/gif",
+            Some("webp") => "image/webp",
+            _ => return Err(refused()),
+        };
+        let data = STANDARD.encode(fs::read(&file)?);
+        Ok(format!("data:{mime};base64,{data}"))
     }
 
     /// Get file extension from content type
@@ -308,6 +329,28 @@ mod tests {
 
         // Cache dir should be set correctly
         assert_eq!(service.cache_dir, avatars_dir);
+    }
+
+    #[test]
+    fn data_url_reads_cached_avatars_only() {
+        let tmp = TempDir::new().expect("should create temp directory");
+        let service = AvatarService::new(&tmp.path().join("data"));
+        let avatar = service.cache_dir.join("gravatar_key.jpg");
+        fs::write(&avatar, b"jpeg").expect("should write avatar");
+        assert_eq!(
+            service.data_url(&avatar).expect("a cached avatar"),
+            "data:image/jpeg;base64,anBlZw=="
+        );
+
+        let outside = tmp.path().join("secret.png");
+        fs::write(&outside, b"secret").expect("should write file");
+        let notes = service.cache_dir.join("notes.txt");
+        fs::write(&notes, b"text").expect("should write file");
+        let escaped = service.cache_dir.join("..").join("..").join("secret.png");
+        let missing = service.cache_dir.join("missing.png");
+        for path in [outside, escaped, notes, missing] {
+            assert!(service.data_url(&path).is_err(), "{}", path.display());
+        }
     }
 
     // ==================== Cache Tests ====================
